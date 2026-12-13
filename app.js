@@ -1,0 +1,833 @@
+/* =====================================================================
+   App "Tiếng Trung giao tiếp – 每天说中文"
+   Phần mã chạy app. Nội dung bài học nằm trong data.js (sửa ở đó).
+   Tiến độ học lưu ngay trên điện thoại (localStorage), không gửi đi đâu.
+   ===================================================================== */
+'use strict';
+
+/* ---------- Tiện ích ---------- */
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = (a, n) => shuffle(a).slice(0, n);
+function ngayStr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const homNay = () => ngayStr(new Date());
+function congNgay(n) { const d = new Date(); d.setDate(d.getDate() + n); return ngayStr(d); }
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2400); }
+
+/* ---------- Lưu tiến độ ---------- */
+const LS = 'tieng-trung-giao-tiep-v1';
+const MAC_DINH = () => ({ days: {}, cards: {}, streak: { last: '', count: 0 }, rate: 0.85, voice: '', showPy: true, key: '', model: '', modelDung: '', aiMode: 'vai', chatHD: [], ranhTay: false, best: {}, chat: [], canh: 'homnay', noi: {}, ten: 'Chào chồng yêu!' });
+let S = (() => { try { return Object.assign(MAC_DINH(), JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return MAC_DINH(); } })();
+function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } }
+
+/* ---------- Lộ trình: mỗi bài 3 ngày ---------- */
+const PHAN = [
+  { ma: 'tu', ten: 'Từ vựng', viec: 'Nghe và đọc theo từ mới, sau đó ôn bằng Thẻ từ.' },
+  { ma: 'cau', ten: 'Mẫu câu & luyện nói', viec: 'Nghe mẫu câu, bấm 🎤 nói theo từng câu cho đến khi được điểm xanh.' },
+  { ma: 'hoi', ten: 'Hội thoại & ôn tập', viec: 'Nghe cả đoạn hội thoại, đóng vai nói theo, rồi làm bài Ôn nhanh.' }
+];
+const TONG_NGAY = BAI_HOC.length * 3;
+const ngayInfo = n => ({ bai: BAI_HOC[Math.ceil(n / 3) - 1], phan: PHAN[(n - 1) % 3] });
+const ngayCuaTab = (id, tab) => (id - 1) * 3 + ({ tu: 1, cau: 2, noi: 2, hoi: 3, on: 3 }[tab] || 1);
+const ngayTiep = () => { for (let n = 1; n <= TONG_NGAY; n++) if (!S.days[n]) return n; return null; };
+const soNgayXong = () => Object.keys(S.days).length;
+const baiTienDo = id => [1, 2, 3].map(k => !!S.days[(id - 1) * 3 + k]);
+const streakHienTai = () => (S.streak.last === homNay() || S.streak.last === congNgay(-1)) ? S.streak.count : 0;
+const TU_MAP = {}; BAI_HOC.forEach(b => b.tu.forEach(w => { if (!TU_MAP[w[0]]) TU_MAP[w[0]] = { w, bai: b.id }; }));
+
+/* ---------- Ảnh cổ phong theo chương ---------- */
+const CANH_ANH = ['ho-sen', 'truc-xanh', 'thu-truong-thanh', 'trang-giang-nam'];
+const chuongCua = bai => CHUONG.find(c => c.id === bai.chuong) || CHUONG[0];
+const anhBai = bai => chuongCua(bai).anh || CANH_ANH[(bai.id - 1) % 4];
+const anhChuong = c => c.anh || CANH_ANH[(BAI_HOC.find(b => b.chuong === c.id)?.id - 1 || 0) % 4];
+function tranh(anh, cls = '') {
+  return `<picture class="${cls}"><source media="(min-width:700px)" srcset="img/${anh}-ngang.webp"><img src="img/${anh}-doc.webp" alt="" loading="lazy"></picture>`;
+}
+const tranhNgang = (anh, cls = '') => `<img class="${cls}" src="img/${anh}-ngang.webp" alt="" loading="lazy">`;
+const loiChao = () => esc(S.ten || 'Chào anh!');
+
+function themThe(bai) { bai.tu.forEach(w => { if (!S.cards[w[0]]) S.cards[w[0]] = { b: 0, due: homNay() }; }); }
+function hoanThanhNgay(n) {
+  if (S.days[n]) return;
+  S.days[n] = homNay();
+  const t = homNay();
+  if (S.streak.last !== t) { S.streak.count = (S.streak.last === congNgay(-1)) ? S.streak.count + 1 : 1; S.streak.last = t; }
+  themThe(ngayInfo(n).bai);
+  save(); capNhatStreak();
+  toast(n === TONG_NGAY ? 'Hoàn thành cả lộ trình 60 ngày! 太棒了！🎉' : `Xong ngày ${n}! 加油！💪`);
+}
+function capNhatStreak() { $('#streak').textContent = '🔥 ' + streakHienTai(); }
+
+/* ---------- Đọc tiếng Trung (giọng máy) ---------- */
+let giong = [];
+function napGiong() { if (!('speechSynthesis' in window)) return; giong = speechSynthesis.getVoices().filter(v => /^(zh|cmn)/i.test(v.lang)); }
+if ('speechSynthesis' in window) { napGiong(); speechSynthesis.onvoiceschanged = napGiong; }
+function chonGiong(i = 0) {
+  const uuTien = giong.filter(v => /CN|Hans|cmn/i.test(v.lang));
+  const ds = uuTien.length ? uuTien : giong;
+  if (i === 0 && S.voice) { const v = giong.find(v => v.name === S.voice); if (v) return v; }
+  return ds[i % (ds.length || 1)];
+}
+function taoLoi(text, opt = {}) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-CN'; u.rate = opt.rate || S.rate;
+  const v = chonGiong(opt.giong || 0); if (v) u.voice = v;
+  return u;
+}
+function doc(text, opt) {
+  if (!('speechSynthesis' in window)) { toast('Máy này chưa hỗ trợ đọc thành tiếng'); return; }
+  speechSynthesis.cancel();
+  if (!giong.length) napGiong();
+  speechSynthesis.speak(taoLoi(text, opt));
+}
+
+/* ---------- Nghe giọng nói & chấm điểm ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function nghe(lang = 'zh-CN') {
+  return new Promise((res, rej) => {
+    if (!SR) return rej('unsupported');
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    const r = new SR(); r.lang = lang; r.interimResults = false; r.maxAlternatives = 5; r.continuous = false;
+    let xong = false;
+    r.onresult = e => { xong = true; res([...e.results[0]].map(a => a.transcript)); };
+    r.onerror = e => { if (!xong) { xong = true; rej(e.error); } };
+    r.onend = () => { if (!xong) { xong = true; rej('no-speech'); } };
+    try { r.start(); } catch (e) { rej('busy'); }
+  });
+}
+function soDoc(n) {
+  const d = '零一二三四五六七八九', u = ['', '十', '百', '千', '万'];
+  if (n < 10) return d[n];
+  const s = String(n); let r = '', zero = false;
+  for (let i = 0; i < s.length; i++) {
+    const x = +s[i], p = s.length - 1 - i;
+    if (x === 0) { zero = true; continue; }
+    if (zero && r) r += '零'; zero = false; r += d[x] + u[p];
+  }
+  return r.startsWith('一十') ? r.slice(1) : r;
+}
+function soSangChu(t) {
+  return t.replace(/\d+/g, m => (m.length >= 5 || m[0] === '0') ? [...m].map(c => '零一二三四五六七八九'[+c]).join('') : soDoc(+m));
+}
+const chuan = t => soSangChu(t).replace(/两/g, '二').replace(/幺/g, '一').replace(/[^㐀-鿿]/g, '');
+function lcs(a, b) {
+  const m = a.length, n = b.length, dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+  const hit = new Set(); let i = m, j = n;
+  while (i && j) { if (a[i - 1] === b[j - 1]) { hit.add(i - 1); i--; j--; } else if (dp[i - 1][j] >= dp[i][j - 1]) i--; else j--; }
+  return { len: dp[m][n], hit };
+}
+function chamDiem(target, alts) {
+  const t = chuan(target); let best = { diem: 0, hit: new Set(), said: alts[0] || '' };
+  for (const a of alts) {
+    const s = chuan(a); if (!s) continue;
+    const r = lcs(t, s); const diem = Math.round(200 * r.len / (t.length + s.length));
+    if (diem > best.diem) best = { diem, hit: r.hit, said: a };
+  }
+  return best;
+}
+function ketQuaHTML(target, alts) {
+  const k = chamDiem(target, alts);
+  let idx = 0;
+  const chars = [...target].map(c => {
+    if (!/[㐀-鿿]/.test(c)) return esc(c);
+    const cls = k.hit.has(idx++) ? 'ok' : 'sai'; return `<span class="${cls}">${esc(c)}</span>`;
+  }).join('');
+  const [cls, loi] = k.diem >= 85 ? ['tot', 'Tuyệt vời! 很好！👏'] : k.diem >= 60 ? ['kha', 'Khá tốt, nói lại cho rõ những chữ màu đỏ nhé.'] : ['yeu', 'Chưa đúng lắm. Bấm 🔊 nghe lại rồi thử lần nữa.'];
+  S.noi[target] = Math.max(S.noi[target] || 0, k.diem); save();
+  return `<div class="diem ${cls}">${k.diem} điểm – ${loi}</div><div class="chars">${chars}</div><div class="muted">Máy nghe được: <span class="zh">${esc(k.said || '…')}</span></div>`;
+}
+function loiMic(err) {
+  const m = {
+    'unsupported': 'Trình duyệt này chưa nghe được giọng nói. Hãy mở app bằng <b>Chrome</b> (Android) hoặc <b>Safari</b> (iPhone).',
+    'not-allowed': 'Chưa cho phép dùng micro. Bấm biểu tượng ổ khóa cạnh địa chỉ web → cho phép Micro, rồi thử lại.',
+    'service-not-allowed': 'Máy chưa cho phép nhận giọng nói. Hãy bật Đọc chính tả / Google Voice trong cài đặt điện thoại.',
+    'no-speech': 'Chưa nghe thấy gì. Bấm 🎤 rồi nói to, rõ ngay sau đó nhé.',
+    'network': 'Cần có mạng Internet để máy nhận giọng nói.',
+    'audio-capture': 'Không tìm thấy micro.'
+  };
+  return `<span class="yeu">${m[err] || 'Có lỗi khi nghe (' + esc(err) + '). Thử lại nhé.'}</span>`;
+}
+async function thuNoi(btn) {
+  const wrap = btn.closest('[data-wrap]'); const kq = wrap.querySelector('.kq'); const target = btn.dataset.mic;
+  kq.hidden = false;
+  if (!SR) { kq.innerHTML = loiMic('unsupported'); return; }
+  btn.classList.add('on'); kq.innerHTML = '<span class="muted">🎧 Đang nghe… hãy nói câu trên</span>';
+  try { const alts = await nghe(); kq.innerHTML = ketQuaHTML(target, alts); }
+  catch (e) { kq.innerHTML = loiMic(e); }
+  btn.classList.remove('on');
+}
+
+/* Bấm 🔊 / 🎤 ở bất kỳ đâu */
+document.addEventListener('click', e => {
+  const s = e.target.closest('[data-say]'); if (s) { doc(s.dataset.say, s.dataset.cham ? { rate: Math.max(0.45, S.rate * 0.65) } : undefined); return; }
+  const m = e.target.closest('[data-mic]'); if (m) { thuNoi(m); }
+});
+
+/* ---------- Mẫu hiển thị ---------- */
+function itemHTML([zh, py, vi], opt = {}) {
+  return `<div class="item-wrap" data-wrap><div class="item ${opt.cau ? 'cau' : ''}">
+    <button class="say" data-say="${esc(zh)}" aria-label="Nghe">🔊</button>
+    <div class="txt"><div class="zh">${esc(zh)}</div>${S.showPy ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div></div>
+    ${opt.mic ? `<button class="mic" data-mic="${esc(zh)}" aria-label="Luyện nói">🎤</button>` : ''}
+  </div><div class="kq" hidden></div></div>`;
+}
+function doneBox(n) {
+  const { phan } = ngayInfo(n);
+  return S.days[n]
+    ? `<div class="done-box da"><span>✅ Đã xong <b>ngày ${n}</b> – ${phan.ten}</span></div>`
+    : `<div class="done-box"><span>Học xong phần này?<br><small class="muted">Ngày ${n}/${TONG_NGAY} · ${phan.ten}</small></span><button class="btn xanh nho" data-done="${n}">✓ Xong ngày ${n}</button></div>`;
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-done]'); if (!d) return;
+  hoanThanhNgay(+d.dataset.done); route();
+});
+
+/* ---------- Điều hướng ---------- */
+function route() {
+  const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  document.querySelectorAll('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === (['bai', 'pinyin'].includes(p) ? '' : (p || ''))));
+  if (p === 'bai') viewBai(+a || 1, b || 'tu');
+  else if (p === 'the') viewThe();
+  else if (p === 'choi') viewChoi(a);
+  else if (p === 'ai') viewAI();
+  else if (p === 'caidat') viewCaiDat();
+  else if (p === 'pinyin') viewPinyin();
+  else viewHome();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+/* =====================================================================
+   TRANG CHỦ – LỘ TRÌNH
+   ===================================================================== */
+function viewHome() {
+  const xong = soNgayXong(), n = ngayTiep(), pt = Math.round(xong * 100 / TONG_NGAY);
+  const dueCount = Object.values(S.cards).filter(c => c.due <= homNay()).length;
+  let today = '';
+  if (n) {
+    const { bai, phan } = ngayInfo(n);
+    const hocHomNay = Object.values(S.days).includes(homNay());
+    today = `<div class="card today">
+      <div class="ngay">${hocHomNay ? 'Học thêm nếu còn sức' : 'Bài hôm nay'} · Ngày ${n}/${TONG_NGAY}</div>
+      <h2 style="margin:4px 0"><span class="zh" style="color:var(--do)">${esc(bai.tenZh)}</span> ${esc(bai.ten)}</h2>
+      <div class="muted">Phần: <b>${phan.ten}</b> — ${phan.viec}</div>
+      <div class="row-btn" style="margin-top:12px">
+        <a class="btn" href="#/bai/${bai.id}/${phan.ma}">▶ Bắt đầu học</a>
+        ${dueCount ? `<a class="btn vien" href="#/the">🃏 Ôn ${dueCount} thẻ</a>` : ''}
+      </div></div>`;
+  } else {
+    today = `<div class="card today"><h2>🎉 Đã xong lộ trình 60 ngày!</h2><p class="muted">Tiếp tục ôn thẻ từ, chơi trò chơi và luyện hội thoại với trợ lý AI mỗi ngày để giữ phản xạ.</p><a class="btn" href="#/ai">💬 Luyện với AI</a></div>`;
+  }
+  const chuong = CHUONG.map(c => {
+    const ds = BAI_HOC.filter(b => b.chuong === c.id).map(b => {
+      const t = baiTienDo(b.id);
+      return `<a class="bai" href="#/bai/${b.id}/tu"><span class="zhbig">${esc(b.tenZh)}</span>
+        <span class="ten">Bài ${b.id}. ${esc(b.ten)}<small>${esc(b.hsk)} · ${b.tu.length} từ · ${b.cau.length} mẫu câu</small></span>
+        <span class="dots">${t.map(x => `<i class="${x ? 'ok' : ''}"></i>`).join('')}</span></a>`;
+    }).join('');
+    return `<div class="chuong-bia">${tranhNgang(anhChuong(c))}<div class="cb-chu"><span class="so">${c.id}</span><span><b>${esc(c.ten)}</b><span class="zh">${esc(c.zh)}</span></span></div></div>${ds}`;
+  }).join('');
+  const baiHT = n ? ngayInfo(n).bai : BAI_HOC[BAI_HOC.length - 1];
+  const anh = anhBai(baiHT);
+  app.innerHTML = `
+    <section class="bia">
+      ${tranh(anh, 'bia-anh')}
+      <div class="bia-chu">
+        <div class="chao">${loiChao()} <span class="zh">加油！</span></div>
+        <div class="bia-zh">每天说中文</div>
+        <h2>Lộ trình nói tiếng Trung 60 ngày</h2>
+        <div class="muted">Mỗi ngày 15–20 phút · giao tiếp, công việc, du lịch, HSK</div>
+        <div class="progress"><i style="width:${pt}%"></i></div>
+        <div class="muted">Đã học <b>${xong}/${TONG_NGAY}</b> ngày · chuỗi <b>${streakHienTai()}</b> ngày liên tiếp</div>
+      </div>
+      <span class="bia-canh">${esc(chuongCua(baiHT).canh)}</span>
+    </section>
+    ${today}
+    <a class="bai" href="#/pinyin" style="border-color:var(--vang)"><span class="zhbig">拼音</span><span class="ten">Ôn pinyin & 4 thanh điệu<small>Nên xem trước khi bắt đầu – có so sánh với dấu tiếng Việt</small></span><span>›</span></a>
+    ${chuong}
+    <p class="muted" style="text-align:center;margin-top:20px">Mỗi bài có 3 ngày: ● Từ vựng ● Mẫu câu ● Hội thoại</p>`;
+}
+
+/* =====================================================================
+   BÀI HỌC
+   ===================================================================== */
+function viewBai(id, tab) {
+  const bai = BAI_HOC.find(b => b.id === id); if (!bai) { location.hash = '#/'; return; }
+  const tabs = [['tu', '📖 Từ vựng'], ['cau', '💬 Mẫu câu'], ['hoi', '👥 Hội thoại'], ['noi', '🎤 Luyện nói'], ['on', '✏️ Ôn nhanh']];
+  const head = `<a class="back" href="#/">‹ Lộ trình</a>
+    <div class="bai-bia">${tranhNgang(anhBai(bai))}<div class="bb-chu"><div class="bb-zh">${esc(bai.tenZh)}</div><h1>Bài ${bai.id}. ${esc(bai.ten)}</h1><span class="badge">${esc(bai.hsk)}</span> <span class="muted">· ${esc(chuongCua(bai).ten)}</span></div></div>
+    <div class="tabs">${tabs.map(([k, t]) => `<a href="#/bai/${id}/${k}" class="${k === tab ? 'on' : ''}">${t}</a>`).join('')}</div>`;
+  let body = '';
+  const n = ngayCuaTab(id, tab);
+  if (tab === 'tu') {
+    body = `<p class="muted">Bấm 🔊 để nghe, đọc to theo 2–3 lần. Bấm vào ô 🐢 để nghe chậm.</p>
+      <div class="row-btn" style="margin-bottom:10px"><button class="btn vang nho" id="docHet">🔊 Nghe tất cả</button><button class="btn vien nho" data-say="${esc(bai.tu.map(w => w[0]).join('，'))}" data-cham="1">🐢 Nghe chậm tất cả</button></div>
+      ${bai.tu.map(w => itemHTML(w, { mic: true })).join('')}
+      <div class="meo"><b>💡 Mẹo:</b> ${esc(bai.meo)}</div>
+      <a class="btn vien full" href="#/the">🃏 Ôn từ bằng thẻ</a>${doneBox(n)}`;
+  } else if (tab === 'cau') {
+    body = `<p class="muted">Nghe mẫu 🔊 rồi bấm 🎤 nói theo – app sẽ chấm điểm từng chữ.</p>
+      ${bai.cau.map(c => itemHTML(c, { mic: true, cau: true })).join('')}
+      <div class="meo"><b>💡 Mẹo:</b> ${esc(bai.meo)}</div>${doneBox(n)}`;
+  } else if (tab === 'hoi') {
+    const vai = [...new Set(bai.hoiThoai.map(h => h[0]))];
+    body = `<p class="muted">Nghe cả đoạn, sau đó tự đóng vai một người và bấm 🎤 ở lời của mình.</p>
+      <div class="row-btn" style="margin-bottom:12px"><button class="btn vang nho" id="phatHT">▶ Nghe cả đoạn</button><button class="btn vien nho" id="phatHTcham">🐢 Nghe chậm</button></div>
+      <div class="dialog">${bai.hoiThoai.map(([ai, zh, py, vi], i) => `
+        <div class="bubble ${vai.indexOf(ai) % 2 ? 'r' : ''}" data-wrap data-line="${i}">
+          <div class="who">${esc(ai)}</div><div class="zh">${esc(zh)}</div>${S.showPy ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div>
+          <div class="acts"><button class="say" data-say="${esc(zh)}">🔊</button><button class="mic" data-mic="${esc(zh)}">🎤</button></div>
+          <div class="kq" hidden style="margin:8px -12px -10px;border-radius:0 0 16px 16px"></div>
+        </div>`).join('')}</div>${doneBox(n)}`;
+  } else if (tab === 'noi') {
+    body = `<div id="practice"></div>${doneBox(n)}`;
+  } else if (tab === 'on') {
+    body = `<div id="quiz"></div>${doneBox(n)}`;
+  }
+  app.innerHTML = head + body;
+
+  if (tab === 'tu') $('#docHet').onclick = () => { speechSynthesis.cancel(); bai.tu.forEach(w => speechSynthesis.speak(taoLoi(w[0]))); };
+  if (tab === 'hoi') {
+    const phat = rate => {
+      speechSynthesis.cancel();
+      const vai = [...new Set(bai.hoiThoai.map(h => h[0]))];
+      bai.hoiThoai.forEach(([ai, zh], i) => {
+        const u = taoLoi(zh, { rate, giong: vai.indexOf(ai) });
+        u.onstart = () => { document.querySelectorAll('.bubble').forEach(b => b.classList.toggle('playing', +b.dataset.line === i)); };
+        u.onend = () => { if (i === bai.hoiThoai.length - 1) document.querySelectorAll('.bubble').forEach(b => b.classList.remove('playing')); };
+        speechSynthesis.speak(u);
+      });
+    };
+    $('#phatHT').onclick = () => phat();
+    $('#phatHTcham').onclick = () => phat(Math.max(0.45, S.rate * 0.65));
+  }
+  if (tab === 'noi') luyenNoi($('#practice'), [...bai.cau, ...bai.hoiThoai.map(h => [h[1], h[2], h[3]])]);
+  if (tab === 'on') choiTracNghiem($('#quiz'), poolTuBai([bai]), { soCau: 8, kieu: 'tron', tenBest: 'bai' + id, sauKhi: () => viewBai(id, 'on') });
+}
+
+/* Luyện nói lần lượt từng câu */
+function luyenNoi(box, ds) {
+  let i = 0;
+  const ve = () => {
+    const [zh, py, vi] = ds[i]; const da = S.noi[zh];
+    box.innerHTML = `<div class="card practice" data-wrap>
+      <div class="step">Câu ${i + 1}/${ds.length} ${da ? `· điểm cao nhất: ${da}` : ''}</div>
+      <div class="zh">${esc(zh)}</div>${S.showPy ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div>
+      <div class="row-btn" style="justify-content:center;margin-top:12px"><button class="btn vang nho" data-say="${esc(zh)}">🔊 Nghe mẫu</button><button class="btn vien nho" data-say="${esc(zh)}" data-cham="1">🐢 Nghe chậm</button></div>
+      <button class="big-mic mic" data-mic="${esc(zh)}" aria-label="Bấm để nói">🎤</button>
+      <div class="muted">Bấm micro rồi nói câu trên</div>
+      <div class="kq" hidden></div>
+      <div class="row-btn" style="justify-content:space-between;margin-top:14px">
+        <button class="btn vien nho" id="truoc" ${i === 0 ? 'disabled' : ''}>‹ Câu trước</button>
+        <button class="btn nho" id="sau">${i === ds.length - 1 ? 'Làm lại từ đầu ↺' : 'Câu sau ›'}</button>
+      </div></div>`;
+    $('#truoc').onclick = () => { i--; ve(); };
+    $('#sau').onclick = () => { i = (i + 1) % ds.length; ve(); };
+  };
+  ve();
+}
+
+/* =====================================================================
+   THẺ TỪ (lặp lại ngắt quãng)
+   ===================================================================== */
+const KHOANG = [0, 1, 2, 4, 7, 15]; // số ngày chờ ôn lại theo mức nhớ
+function viewThe() {
+  const all = Object.entries(S.cards).filter(([k]) => TU_MAP[k]);
+  if (!all.length) {
+    app.innerHTML = `<h1 class="page">🃏 Thẻ từ</h1><div class="card"><p>Chưa có thẻ nào. Thẻ từ được thêm tự động mỗi khi anh hoàn thành một ngày học.</p>
+      <button class="btn" id="them1">Thêm ngay các từ của Bài 1</button></div>`;
+    $('#them1').onclick = () => { themThe(BAI_HOC[0]); save(); viewThe(); };
+    return;
+  }
+  const due = all.filter(([, c]) => c.due <= homNay()).map(([k]) => k);
+  const thuoc = all.filter(([, c]) => c.b >= 3).length;
+  let hang = shuffle(due).slice(0, 20), daLat = false, lanSai = new Set(), xong = 0;
+  const thongKe = `<div class="stats"><div><b>${all.length}</b><span>Tổng số thẻ</span></div><div><b>${due.length}</b><span>Cần ôn hôm nay</span></div><div><b>${thuoc}</b><span>Đã thuộc</span></div></div>`;
+  const ve = () => {
+    if (!hang.length) {
+      app.innerHTML = `<h1 class="page">🃏 Thẻ từ</h1>${thongKe}<div class="card end"><div style="font-size:46px">🏮</div><h2>${xong ? 'Ôn xong rồi!' : 'Hôm nay không có thẻ cần ôn'}</h2>
+        <p class="muted">${xong ? `Anh đã ôn ${xong} thẻ. ` : ''}Thẻ sẽ tự quay lại đúng lúc sắp quên.</p>
+        <div class="row-btn" style="justify-content:center"><button class="btn vien" id="onThem">Ôn thêm 10 thẻ ngẫu nhiên</button><a class="btn" href="#/choi">🎲 Chơi trò chơi</a></div></div>`;
+      $('#onThem').onclick = () => { hang = pick(all.map(([k]) => k), 10); ve(); };
+      return;
+    }
+    const k = hang[0], [zh, py, vi] = TU_MAP[k].w;
+    app.innerHTML = `<h1 class="page">🃏 Thẻ từ <span class="muted" style="font-weight:400">còn ${hang.length} thẻ</span></h1>${thongKe}
+      <div class="flash"><div class="face" id="mat">
+        <div class="zh">${esc(zh)}</div>
+        ${daLat ? `<div class="py">${esc(py)}</div><div class="vi">${esc(vi)}</div><div class="muted" style="margin-top:6px">Bài ${TU_MAP[k].bai}</div>` : `<div class="muted" style="margin-top:10px">Đọc thử, đoán nghĩa rồi bấm «Lật thẻ»</div>`}
+      </div></div>
+      ${daLat ? `<div class="row-btn"><button class="btn vien" data-say="${esc(zh)}" style="flex:none">🔊</button><button class="btn" id="chua" style="flex:1">😕 Chưa nhớ</button><button class="btn xanh" id="nho" style="flex:1">😀 Nhớ rồi</button></div>`
+        : `<button class="btn vang full" id="lat">🔄 Lật thẻ</button>`}`;
+    if (!daLat) { $('#lat').onclick = () => { daLat = true; ve(); doc(zh); }; $('#mat').onclick = () => $('#lat').click(); }
+    else {
+      $('#chua').onclick = () => { const c = S.cards[k]; c.b = 0; c.due = homNay(); save(); lanSai.add(k); hang.push(hang.shift()); daLat = false; ve(); };
+      $('#nho').onclick = () => {
+        const c = S.cards[k]; if (!lanSai.has(k)) c.b = Math.min(c.b + 1, KHOANG.length - 1);
+        c.due = congNgay(Math.max(1, KHOANG[c.b])); save(); hang.shift(); xong++; daLat = false; ve();
+      };
+    }
+  };
+  ve();
+}
+
+/* =====================================================================
+   TRÒ CHƠI
+   ===================================================================== */
+const TRO_CHOI = [
+  { ma: 'nghia', ic: '🀄', ten: 'Đoán nghĩa', mo: 'Nhìn chữ Hán, chọn nghĩa tiếng Việt' },
+  { ma: 'nghe', ic: '👂', ten: 'Nghe và chọn', mo: 'Nghe máy đọc, chọn đúng câu/từ' },
+  { ma: 'viet', ic: '🔁', ten: 'Việt → Trung', mo: 'Đọc tiếng Việt, chọn cách nói tiếng Trung' },
+  { ma: 'ghep', ic: '🧩', ten: 'Ghép cặp', mo: 'Ghép 5 từ với nghĩa nhanh nhất' },
+  { ma: 'xep', ic: '🧱', ten: 'Sắp xếp câu', mo: 'Xếp các chữ thành câu đúng' }
+];
+let phamVi = 'hoc';
+function poolTuBai(ds) {
+  const p = [];
+  ds.forEach(b => { b.tu.forEach(w => p.push({ zh: w[0], py: w[1], vi: w[2], loai: 'tu' })); b.cau.forEach(c => p.push({ zh: c[0], py: c[1], vi: c[2], loai: 'cau' })); });
+  return p;
+}
+function baiTheoPhamVi() {
+  if (phamVi === 'all') return BAI_HOC;
+  if (phamVi.startsWith('b')) return BAI_HOC.filter(b => b.id === +phamVi.slice(1));
+  const da = BAI_HOC.filter(b => baiTienDo(b.id).some(Boolean));
+  return da.length >= 1 ? da : BAI_HOC.slice(0, 2);
+}
+function viewChoi(ma) {
+  const g = TRO_CHOI.find(t => t.ma === ma);
+  if (!g) {
+    const opts = `<option value="hoc">Các bài đã học</option><option value="all">Tất cả 20 bài</option>` + BAI_HOC.map(b => `<option value="b${b.id}">Bài ${b.id}. ${esc(b.ten)}</option>`).join('');
+    app.innerHTML = `<h1 class="page">🎲 Trò chơi ôn tập</h1>
+      <label class="lb" for="pv">Lấy từ và câu trong:</label><select id="pv">${opts}</select>
+      <p class="muted" id="pvInfo"></p>
+      <div class="games">${TRO_CHOI.map(t => `<a class="game-tile" href="#/choi/${t.ma}"><span class="ic">${t.ic}</span><b>${t.ten}</b><small>${t.mo}</small>${S.best[t.ma] != null ? `<span class="best">Kỷ lục: ${S.best[t.ma]}</span>` : ''}</a>`).join('')}</div>`;
+    const pv = $('#pv'); pv.value = phamVi;
+    const info = () => { const p = poolTuBai(baiTheoPhamVi()); $('#pvInfo').textContent = `${p.length} từ và câu sẽ xuất hiện trong trò chơi.`; };
+    pv.onchange = () => { phamVi = pv.value; info(); }; info();
+    return;
+  }
+  app.innerHTML = `<a class="back" href="#/choi">‹ Trò chơi</a><h1 class="page">${g.ic} ${g.ten}</h1><div id="game"></div>`;
+  const pool = poolTuBai(baiTheoPhamVi()), box = $('#game'), lai = () => viewChoi(ma);
+  if (ma === 'ghep') choiGhep(box, pool, lai);
+  else if (ma === 'xep') choiXep(box, pool, lai);
+  else choiTracNghiem(box, pool, { kieu: ma, soCau: 10, tenBest: ma, sauKhi: lai });
+}
+
+function ketThuc(box, diem, tong, tenBest, lai, donVi = 'câu đúng') {
+  const cu = S.best[tenBest]; const moi = cu == null || diem > cu;
+  if (moi) { S.best[tenBest] = diem; save(); }
+  box.innerHTML = `<div class="card end"><div style="font-size:44px">${diem / tong >= .8 ? '🏆' : diem / tong >= .5 ? '👍' : '💪'}</div>
+    <div class="score">${diem}/${tong}</div><div class="muted">${donVi}${moi && cu != null ? ' · Kỷ lục mới!' : ''}</div>
+    <p>${diem / tong >= .8 ? '太棒了！Rất giỏi!' : diem / tong >= .5 ? '不错！Khá lắm, cố thêm chút nữa!' : '加油！Ôn lại bài rồi chơi lại nhé!'}</p>
+    <div class="row-btn" style="justify-content:center"><button class="btn" id="lai">↺ Chơi lại</button><a class="btn vien" href="#/choi">Trò khác</a></div></div>`;
+  $('#lai').onclick = lai;
+}
+
+/* Trắc nghiệm: nghia | nghe | viet | tron */
+function choiTracNghiem(box, pool, { kieu, soCau, tenBest, sauKhi }) {
+  if (pool.length < 4) { box.innerHTML = '<p class="muted">Chưa đủ từ để chơi.</p>'; return; }
+  const cauHoi = pick(pool, Math.min(soCau, pool.length));
+  let i = 0, dung = 0;
+  const ve = () => {
+    if (i >= cauHoi.length) return ketThuc(box, dung, cauHoi.length, tenBest, sauKhi);
+    const q = cauHoi[i];
+    const k = kieu === 'tron' ? ['nghia', 'nghe', 'viet'][i % 3] : kieu;
+    const cung = pool.filter(p => p.loai === q.loai && p.zh !== q.zh && p.vi !== q.vi);
+    const nhieu = pick(cung.length >= 3 ? cung : pool.filter(p => p.zh !== q.zh), 3);
+    const opts = shuffle([q, ...nhieu]);
+    const hienZh = k !== 'nghia';
+    const prompt = k === 'nghia' ? `<div class="zh">${esc(q.zh)}</div>${S.showPy ? `<div class="py">${esc(q.py)}</div>` : ''}<div class="muted">nghĩa là gì?</div>`
+      : k === 'nghe' ? `<button class="big-mic" style="margin:0 auto;background:var(--vang);color:var(--do-dam)" data-say="${esc(q.zh)}">🔊</button><div class="muted" style="margin-top:8px">Nghe và chọn câu đúng · <button class="btn vien nho" style="min-height:30px;padding:2px 10px" data-say="${esc(q.zh)}" data-cham="1">🐢 nghe chậm</button></div>`
+        : `<div class="vi">«${esc(q.vi)}»</div><div class="muted">nói tiếng Trung thế nào?</div>`;
+    box.innerHTML = `<div class="q-head"><span>Câu ${i + 1}/${cauHoi.length}</span><span>✅ ${dung}</span></div>
+      <div class="card q-prompt">${prompt}</div>
+      <div class="opts">${opts.map((o, j) => `<button class="opt" data-j="${j}">${hienZh ? `<span class="zh">${esc(o.zh)}</span>${S.showPy && k === 'viet' ? `<br><small class="muted">${esc(o.py)}</small>` : ''}` : esc(o.vi)}</button>`).join('')}</div>`;
+    if (k === 'nghe') setTimeout(() => doc(q.zh), 250);
+    box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      const o = opts[+b.dataset.j]; const ok = o === q;
+      box.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (opts[+x.dataset.j] === q) x.classList.add('dung'); });
+      if (ok) dung++; else b.classList.add('sai');
+      if (k !== 'nghe') doc(q.zh);
+      const giai = document.createElement('div'); giai.className = 'meo';
+      giai.innerHTML = `<span class="zh" style="font-size:18px">${esc(q.zh)}</span> · ${esc(q.py)} · ${esc(q.vi)}`;
+      box.appendChild(giai);
+      setTimeout(() => { i++; ve(); }, ok ? 1500 : 2600);
+    });
+  };
+  ve();
+}
+
+/* Ghép cặp */
+function choiGhep(box, pool, lai) {
+  const tu = pool.filter(p => p.loai === 'tu');
+  const vong = 3; let v = 0, sai = 0, ghepDung = 0;
+  const ve = () => {
+    if (v >= vong) return ketThuc(box, ghepDung, ghepDung + sai, 'ghep', lai, `lần ghép đúng (sai ${sai} lần)`);
+    const ds = []; const daVi = new Set();
+    for (const p of shuffle(tu)) { if (!daVi.has(p.vi)) { ds.push(p); daVi.add(p.vi); } if (ds.length === 5) break; }
+    const trai = shuffle(ds), phai = shuffle(ds); let chon = null, con = ds.length;
+    box.innerHTML = `<div class="q-head"><span>Vòng ${v + 1}/${vong}</span><span>❌ ${sai}</span></div>
+      <p class="muted">Chạm một chữ Hán rồi chạm nghĩa của nó.</p>
+      <div class="match">${trai.map((p, i) => `<button class="opt zh" data-s="L" data-i="${i}">${esc(p.zh)}</button><button class="opt" data-s="R" data-i="${i}">${esc(phai[i].vi)}</button>`).join('')}</div>`;
+    box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      const p = b.dataset.s === 'L' ? trai[+b.dataset.i] : phai[+b.dataset.i];
+      if (b.dataset.s === 'L') doc(p.zh);
+      if (!chon || chon.b.dataset.s === b.dataset.s) { if (chon) chon.b.classList.remove('chon'); chon = { b, p }; b.classList.add('chon'); return; }
+      if (chon.p === p) {
+        chon.b.classList.add('xong'); b.classList.add('xong'); ghepDung++; con--; chon = null;
+        if (!con) { v++; setTimeout(ve, 500); }
+      } else {
+        sai++; [b, chon.b].forEach(x => { x.classList.remove('chon'); x.classList.add('shake'); setTimeout(() => x.classList.remove('shake'), 400); });
+        box.querySelector('.q-head span:last-child').textContent = '❌ ' + sai; chon = null;
+      }
+    });
+  };
+  ve();
+}
+
+/* Sắp xếp câu */
+function choiXep(box, pool, lai) {
+  let cau = pool.filter(p => p.loai === 'cau').map(p => ({ ...p, chu: [...p.zh].filter(c => /[㐀-鿿]/.test(c)) })).filter(p => p.chu.length >= 3 && p.chu.length <= 12);
+  if (!cau.length) cau = poolTuBai(BAI_HOC.slice(0, 2)).filter(p => p.loai === 'cau').map(p => ({ ...p, chu: [...p.zh].filter(c => /[㐀-鿿]/.test(c)) }));
+  const ds = pick(cau, Math.min(6, cau.length)); let i = 0, dung = 0;
+  const ve = () => {
+    if (i >= ds.length) return ketThuc(box, dung, ds.length, 'xep', lai);
+    const q = ds[i]; let tron = shuffle(q.chu.map((c, k) => ({ c, k })));
+    if (tron.map(t => t.c).join('') === q.chu.join('') && q.chu.length > 1) tron = tron.reverse();
+    const dap = [];
+    const veLai = () => {
+      box.innerHTML = `<div class="q-head"><span>Câu ${i + 1}/${ds.length}</span><span>✅ ${dung}</span></div>
+        <div class="card q-prompt" style="padding:12px"><div class="vi">«${esc(q.vi)}»</div></div>
+        <div class="answer-line">${dap.map((t, j) => `<button class="tile" data-a="${j}">${esc(t.c)}</button>`).join('') || '<span class="muted" style="padding:10px">Chạm các chữ bên dưới theo đúng thứ tự…</span>'}</div>
+        <div class="tiles">${tron.map((t, j) => `<button class="tile ${dap.includes(t) ? 'used' : ''}" data-t="${j}">${esc(t.c)}</button>`).join('')}</div>
+        <div class="row-btn"><button class="btn vien" id="xoa" style="flex:1">⌫ Xóa</button><button class="btn" id="kt" style="flex:2" ${dap.length < q.chu.length ? 'disabled' : ''}>Kiểm tra</button></div>`;
+      box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const t = tron[+b.dataset.t]; if (!dap.includes(t)) { dap.push(t); veLai(); } });
+      box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { dap.splice(+b.dataset.a, 1); veLai(); });
+      $('#xoa').onclick = () => { dap.pop(); veLai(); };
+      $('#kt').onclick = () => {
+        const ok = dap.map(t => t.c).join('') === q.chu.join(''); if (ok) dung++;
+        doc(q.zh);
+        box.querySelector('.row-btn').outerHTML = `<div class="meo">${ok ? '✅ Đúng rồi!' : '❌ Chưa đúng. Câu đúng là:'}<br><span class="zh" style="font-size:22px">${esc(q.zh)}</span><br>${esc(q.py)}</div><button class="btn full" id="tiep">Tiếp ›</button>`;
+        $('#tiep').onclick = () => { i++; ve(); };
+      };
+    };
+    veLai();
+  };
+  ve();
+}
+
+/* =====================================================================
+   TRỢ LÝ ẢO 小林 (Gemini) – Đóng vai luyện nói · Hỏi đáp · Rảnh tay · Nhận xét
+   Khóa Gemini do người dùng tự dán, chỉ lưu trên máy này.
+   ===================================================================== */
+const CANH = [
+  { ma: 'homnay', ten: '📅 Bài hôm nay' },
+  { ma: 'tudo', ten: '💬 Tán gẫu', ai: 'chính bạn – 小林, bạn thân người Trung Quốc, tán gẫu chuyện hằng ngày', hv: 'chính mình' },
+  { ma: 'nhahang', ten: '🍜 Nhà hàng', ai: 'nhân viên phục vụ nhà hàng', hv: 'khách đi ăn' },
+  { ma: 'muasam', ten: '🛍️ Mua sắm', ai: 'người bán hàng ở chợ, thích mặc cả', hv: 'khách mua hàng' },
+  { ma: 'khachsan', ten: '🏨 Khách sạn', ai: 'lễ tân khách sạn', hv: 'khách nhận phòng' },
+  { ma: 'taxi', ten: '🚕 Taxi', ai: 'tài xế taxi hay chuyện', hv: 'khách đi taxi' },
+  { ma: 'sanbay', ten: '✈️ Sân bay', ai: 'nhân viên hải quan ở sân bay', hv: 'hành khách nhập cảnh' },
+  { ma: 'doitac', ten: '🤝 Gặp đối tác', ai: 'đối tác kinh doanh người Trung Quốc', hv: 'nhân viên công ty Việt Nam' },
+  { ma: 'dienthoai', ten: '📞 Gọi điện hẹn', ai: 'thư ký của giám đốc Vương', hv: 'người gọi điện xin hẹn gặp' },
+  { ma: 'hsk', ten: '📝 Luyện HSK nói', ai: 'giám khảo phần thi nói HSK, hỏi câu ngắn về bản thân, gia đình, công việc, sở thích', hv: 'thí sinh' }
+];
+const MODEL_MOI = ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+const NHAN_VAT = `Bạn là 小林 (Xiǎo Lín – Tiểu Lâm), một anh bạn người Trung Quốc vui tính, nói chuyện tự nhiên, hay đùa nhẹ nhàng, nhiệt tình khen ngợi. Bạn đang giúp anh Hảo – người Việt Nam học tiếng Trung để giao tiếp hằng ngày, làm việc, đi du lịch Trung Quốc và thi HSK. Khi nói tiếng Trung gọi anh ấy là 阿好; khi viết tiếng Việt gọi «anh Hảo», xưng «mình». Giọng điệu thoải mái như bạn bè, không giảng giải dài dòng.`;
+
+function bai_hom_nay() { const n = ngayTiep(); return n ? ngayInfo(n).bai : BAI_HOC[BAI_HOC.length - 1]; }
+function tienDoHocVien() {
+  const da = BAI_HOC.filter(b => baiTienDo(b.id).some(Boolean));
+  const ht = bai_hom_nay();
+  if (!da.length) return `TRÌNH ĐỘ: anh Hảo mới bắt đầu (đã biết sơ sơ), sắp học Bài ${ht.id} «${ht.ten}». Dùng câu thật ngắn, từ HSK 1.`;
+  const tu = [...new Set(da.flatMap(b => b.tu.map(w => w[0])))].join('、');
+  const cau = da.flatMap(b => b.cau.map(c => c[0])).slice(-30).join(' ');
+  return `TIẾN ĐỘ: anh Hảo đã học ${da.length}/${BAI_HOC.length} bài (${da.map(b => b.ten).join(', ')}); bài đang học: Bài ${ht.id} «${ht.ten}».
+Từ vựng đã học: ${tu}
+Mẫu câu đã học: ${cau}
+Hãy ưu tiên dùng các từ và mẫu câu này; mỗi lượt chỉ thêm tối đa 1 từ mới (và giải nghĩa từ mới đó trong "giai_thich").`;
+}
+function canhHienTai() {
+  const c = CANH.find(x => x.ma === S.canh) || CANH[0];
+  if (c.ma !== 'homnay') return c;
+  const b = bai_hom_nay();
+  return { ...c, ai: `người cùng trò chuyện trong chủ đề của Bài ${b.id} «${b.ten}» (đóng vai phù hợp với đoạn hội thoại mẫu)`, hv: 'chính mình', bai: b };
+}
+function loiNhacVai(c) {
+  const mau = c.bai ? `\nĐoạn hội thoại mẫu của bài (dựa vào đây để hỏi đáp, biến đổi nhẹ cho tự nhiên):\n${c.bai.hoiThoai.map(h => h[0] + ': ' + h[1]).join('\n')}\nMẫu câu của bài: ${c.bai.cau.map(x => x[0]).join(' ')}` : '';
+  return `${NHAN_VAT}
+CHẾ ĐỘ: ĐÓNG VAI LUYỆN NÓI. Bạn đóng vai ${c.ai}; anh Hảo đóng vai ${c.hv}. Giữ đúng vai nhưng vẫn vui vẻ, tự nhiên.${mau}
+${tienDoHocVien()}
+QUY TẮC:
+1. Mỗi lượt chỉ 1–2 câu tiếng Trung ngắn, tự nhiên như người bản xứ nói. Luôn kết thúc bằng một câu hỏi hoặc tình huống để anh Hảo đáp lại.
+2. Tin nhắn của anh Hảo thường do máy nhận giọng nói chuyển thành chữ nên có thể sai chữ đồng âm; đoán được ý thì hiểu theo ý đúng, không bắt lỗi chữ.
+3. Câu tiếng Trung của anh Hảo sai ngữ pháp hoặc chưa tự nhiên: trong "giai_thich" sửa ngắn bằng tiếng Việt kèm câu đúng (chữ Hán + pinyin). Nói đúng thì khen một câu thật ngắn, vui.
+4. Anh Hảo viết tiếng Việt (hỏi cách nói, chưa hiểu): trả lời trong "giai_thich" bằng tiếng Việt rồi tiếp tục vai bằng tiếng Trung.
+5. "goi_y" là một câu tiếng Trung đơn giản anh Hảo có thể dùng để đáp lại.
+6. Pinyin có dấu thanh, chính xác. Chỉ dùng chữ giản thể. Không bịa thông tin.
+Chỉ trả về đúng một đối tượng JSON:
+{"zh":"","pinyin":"","vi":"","giai_thich":"","goi_y":{"zh":"","pinyin":"","vi":""}}`;
+}
+function loiNhacHoiDap() {
+  return `${NHAN_VAT}
+CHẾ ĐỘ: HỎI ĐÁP. Anh Hảo hỏi bằng tiếng Việt (có thể do nhận giọng nói nên sai chính tả, thiếu dấu).
+- Nhờ dịch / hỏi cách nói: đưa câu tiếng Trung tự nhiên nhất, dùng được ngay trong giao tiếp, vào "zh","pinyin","vi"; "giai_thich" nói ngắn khi nào dùng, lưu ý lịch sự/thân mật; "vi_du" thêm 1–2 cách nói khác hoặc câu đáp thường gặp.
+- Hỏi ngữ pháp, nghĩa từ, phát âm, văn hóa giao tiếp Trung Quốc: trả lời trong "giai_thich" (ngắn gọn, dễ hiểu, vui), "zh" là một câu ví dụ chính, "vi_du" 1–2 ví dụ.
+- Câu hỏi không liên quan việc học tiếng Trung: trả lời rất ngắn, vui vẻ rồi gợi ý một câu tiếng Trung liên quan để học.
+${tienDoHocVien()}
+Pinyin có dấu thanh, chính xác. Chỉ dùng chữ giản thể. Không chắc thì nói rõ, không bịa.
+Chỉ trả về đúng một đối tượng JSON:
+{"zh":"","pinyin":"","vi":"","giai_thich":"","vi_du":[{"zh":"","pinyin":"","vi":""}]}`;
+}
+const LOI_NHAC_NHAN_XET = `${NHAN_VAT}
+Dưới đây là đoạn hội thoại luyện nói giữa anh Hảo và bạn. Hãy chấm và nhận xét phần tiếng Trung anh Hảo đã nói (bỏ qua lỗi chữ đồng âm do máy nhận giọng nói). Nhận xét bằng tiếng Việt, vui vẻ, khích lệ, cụ thể.
+Chỉ trả về JSON:
+{"diem":0,"nhan_xet":"2–3 câu","diem_tot":["điểm làm tốt"],"can_sua":[{"sai":"câu anh Hảo nói","dung":"câu đúng (chữ Hán)","pinyin":"","giai_thich":"ngắn"}],"tu_nen_hoc":[{"zh":"","pinyin":"","vi":""}]}
+"diem" từ 0 đến 100; tối đa 3 mục "can_sua" và 3 mục "tu_nen_hoc".`;
+
+function docJSON(t) {
+  try { return JSON.parse(t); } catch (e) { }
+  const m = String(t).match(/\{[\s\S]*\}/); if (m) { try { return JSON.parse(m[0]); } catch (e) { } }
+  return { zh: '', pinyin: '', vi: '', giai_thich: t };
+}
+async function goiGemini(contents, sys) {
+  const ds = [S.model, S.modelDung, ...MODEL_MOI].filter((v, i, a) => v && a.indexOf(v) === i);
+  for (const m of ds) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { responseMimeType: 'application/json', temperature: 0.9 } })
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const t = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+      if (m !== S.modelDung) { S.modelDung = m; save(); }
+      return t;
+    }
+    const body = await r.text();
+    if (/API key not valid|API_KEY_INVALID/i.test(body)) throw new Error('Khóa Gemini không đúng. Vào Cài đặt kiểm tra lại khóa.');
+    if (r.status === 429) throw new Error('Đã dùng hết lượt miễn phí trong lúc này. Đợi một lát (hoặc sang ngày mai) rồi thử lại.');
+    if (r.status === 403) throw new Error('Khóa Gemini chưa được cấp quyền. Hãy tạo khóa mới tại Google AI Studio.');
+    if (r.status === 404 || (r.status === 400 && /model/i.test(body))) continue;
+    throw new Error('Gemini báo lỗi ' + r.status + '. Thử lại sau.');
+  }
+  throw new Error('Không tìm thấy mô hình Gemini phù hợp. Vào Cài đặt để trống ô mô hình rồi thử lại.');
+}
+
+/* Hiển thị */
+const nutNghe = (zh, nho) => `<button class="say" ${nho ? 'style="width:30px;height:30px;font-size:13px;display:inline-grid;vertical-align:middle"' : ''} data-say="${esc(zh)}">🔊</button>`;
+function aiMsgHTML(o) {
+  const g = o.goi_y || {}; const vd = Array.isArray(o.vi_du) ? o.vi_du.filter(x => x && x.zh) : [];
+  return `<div class="msg ai"><div class="ai-ten">小林</div>
+    ${o.zh ? `<div class="zh">${esc(o.zh)}</div>${S.showPy ? `<div class="py">${esc(o.pinyin)}</div>` : ''}<div class="vi">${esc(o.vi)}</div>
+    <div class="acts">${nutNghe(o.zh)}<button class="say" data-say="${esc(o.zh)}" data-cham="1">🐢</button></div>` : ''}
+    ${o.giai_thich ? `<div class="note">💡 ${esc(o.giai_thich)}</div>` : ''}
+    ${vd.map(v => `<div class="goiy"><span class="zh">${esc(v.zh)}</span> ${nutNghe(v.zh, 1)}<br>${esc(v.pinyin || '')}<br><i>${esc(v.vi || '')}</i></div>`).join('')}
+    ${g.zh ? `<div class="goiy">Gợi ý trả lời: <span class="zh">${esc(g.zh)}</span> ${nutNghe(g.zh, 1)}<br>${esc(g.pinyin || '')}<br><i>${esc(g.vi || '')}</i></div>` : ''}
+  </div>`;
+}
+function nhanXetHTML(o) {
+  const d = Math.max(0, Math.min(100, +o.diem || 0));
+  return `<div class="msg ai nx"><div class="ai-ten">🏁 Nhận xét buổi luyện</div>
+    <div class="nx-diem">${d}<small>/100</small></div><p style="margin:4px 0">${esc(o.nhan_xet || '')}</p>
+    ${(o.diem_tot || []).length ? `<div class="goiy">👍 ${(o.diem_tot || []).map(esc).join('<br>👍 ')}</div>` : ''}
+    ${(o.can_sua || []).map(c => `<div class="note">✏️ <s>${esc(c.sai)}</s> → <span class="zh">${esc(c.dung)}</span> ${c.dung ? nutNghe(c.dung, 1) : ''}<br>${esc(c.pinyin || '')}<br><i>${esc(c.giai_thich || '')}</i></div>`).join('')}
+    ${(o.tu_nen_hoc || []).length ? `<div class="goiy"><b>Từ nên học thêm:</b><br>${o.tu_nen_hoc.map(t => `<span class="zh">${esc(t.zh)}</span> ${esc(t.pinyin || '')} – ${esc(t.vi || '')} ${nutNghe(t.zh, 1)}`).join('<br>')}</div>` : ''}
+  </div>`;
+}
+
+/* Đọc câu AI rồi (nếu rảnh tay) tự bật micro */
+function docRoi(text, xong) {
+  if (!('speechSynthesis' in window) || !text) { xong && xong(); return; }
+  speechSynthesis.cancel();
+  const u = taoLoi(text); let da = false;
+  const ket = () => { if (!da) { da = true; xong && xong(); } };
+  u.onend = ket; u.onerror = ket;
+  speechSynthesis.speak(u);
+  setTimeout(() => { if (!speechSynthesis.speaking) ket(); }, 15000);
+}
+
+let dangGui = false, dangNghe = false;
+function viewAI() {
+  if (!S.key) {
+    app.innerHTML = `<h1 class="page">💬 Trợ lý 小林</h1>
+      <div class="card steps-guide"><p>小林 (Tiểu Lâm) là trợ lý ảo dùng Gemini của Google: đóng vai người bán hàng, lễ tân, đối tác… để anh luyện nói, và trả lời mọi câu hỏi về tiếng Trung. Cần một <b>khóa Gemini miễn phí</b>, chỉ dán một lần:</p>
+      <ol><li>Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, đăng nhập bằng tài khoản Gmail.</li>
+      <li>Bấm <b>Create API key</b> (Tạo khóa API), chọn dự án bất kỳ.</li><li>Bấm biểu tượng sao chép để chép khóa (dãy chữ bắt đầu bằng <b>AIza…</b>).</li><li>Dán vào ô dưới đây rồi bấm Lưu.</li></ol>
+      <input type="password" id="k" placeholder="Dán khóa Gemini vào đây (AIza…)" autocomplete="off">
+      <button class="btn full" id="luuK" style="margin-top:10px">Lưu khóa</button>
+      <p class="muted">Khóa chỉ lưu trên điện thoại này, không gửi cho ai khác ngoài Google. Không chia sẻ khóa cho người khác.</p></div>`;
+    $('#luuK').onclick = () => { const v = $('#k').value.trim(); if (v.length < 20) return toast('Khóa chưa đúng, kiểm tra lại nhé'); S.key = v; save(); viewAI(); };
+    return;
+  }
+  const hd = S.aiMode === 'hoidap';
+  const c = canhHienTai();
+  const ls = () => hd ? S.chatHD : S.chat;
+  app.innerHTML = `<h1 class="page">💬 Trợ lý 小林</h1>
+    <div class="seg"><button class="${hd ? '' : 'on'}" data-mode="vai">🎭 Đóng vai luyện nói</button><button class="${hd ? 'on' : ''}" data-mode="hoidap">❓ Hỏi đáp</button></div>
+    ${hd ? `<p class="muted" style="margin:8px 0 0">Hỏi bằng tiếng Việt: «Nói "tôi bị lạc đường" thế nào?», «了 dùng khi nào?», «Cách từ chối lịch sự»… Bấm 🎤 để nói tiếng Việt.</p>`
+      : `<div class="chips" style="margin-top:10px">${CANH.map(x => `<button class="chip ${x.ma === c.ma ? 'on' : ''}" data-canh="${x.ma}">${x.ten}</button>`).join('')}</div>
+      <p class="muted" style="margin:6px 0 0">${c.bai ? `Luyện theo <b>Bài ${c.bai.id}. ${esc(c.bai.ten)}</b>.` : `小林 đóng vai <b>${esc(c.ai)}</b>.`} Anh nói tiếng Trung (🎤) hoặc gõ chữ.</p>
+      <label class="ranh"><input type="checkbox" id="ranh" ${S.ranhTay ? 'checked' : ''}> <span><b>🎧 Rảnh tay</b> – 小林 nói xong tự bật micro nghe anh trả lời</span></label>`}
+    <div class="chat" id="chat"></div>
+    <div class="trang-thai" id="tt" hidden></div>
+    <div class="composer"><button class="mic" id="aiMic" aria-label="Nói">🎤</button><textarea id="aiIn" rows="1" maxlength="300" placeholder="${hd ? 'Hỏi 小林 bằng tiếng Việt…' : 'Nói 🎤 hoặc gõ ở đây…'}"></textarea><button class="btn" id="aiGui" style="min-height:46px">Gửi</button></div>
+    <div class="row-btn" style="justify-content:center">${hd ? '' : '<button class="btn vang nho" id="nx">🏁 Kết thúc & nhận xét</button>'}<button class="btn vien nho" id="moi">↺ Trò chuyện mới</button></div>`;
+  const chat = $('#chat');
+  const trangThai = t => { const el = $('#tt'); if (!el) return; el.hidden = !t; el.textContent = t || ''; };
+  const veChat = () => {
+    chat.innerHTML = ls().filter(m => !m.an).map(m => m.role === 'user' ? `<div class="msg user">${esc(m.text)}</div>` : (m.nx ? nhanXetHTML(docJSON(m.text)) : aiMsgHTML(docJSON(m.text)))).join('')
+      + (dangGui ? '<div class="typing">小林 đang trả lời…</div>' : '')
+      + (!ls().length && hd ? `<div class="msg ai"><div class="ai-ten">小林</div>你好，阿好！ Anh Hảo muốn hỏi gì về tiếng Trung cứ hỏi mình nhé – dịch câu, hỏi ngữ pháp, cách nói cho lịch sự… 😄</div>` : '');
+    chat.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  };
+  const conTrang = () => location.hash.startsWith('#/ai');
+  async function ngheVaGui() {
+    if (!SR) { toast('Trình duyệt chưa nghe được giọng nói – hãy gõ chữ'); return; }
+    if (dangNghe || dangGui) return;
+    dangNghe = true; $('#aiMic')?.classList.add('on'); trangThai(hd ? '🎧 Đang nghe tiếng Việt… hãy nói câu hỏi' : '🎧 Đang nghe… anh nói đi');
+    try {
+      const alts = await nghe(hd ? 'vi-VN' : 'zh-CN');
+      dangNghe = false; $('#aiMic')?.classList.remove('on'); trangThai('');
+      if (!conTrang()) return;
+      if (S.ranhTay && !hd) gui(alts[0]); else { $('#aiIn').value = alts[0]; $('#aiIn').focus(); }
+    } catch (e) {
+      dangNghe = false; $('#aiMic')?.classList.remove('on');
+      trangThai(e === 'no-speech' ? '⏸ Chưa nghe thấy gì – bấm 🎤 để nói tiếp' : '⚠️ Không dùng được micro');
+    }
+  }
+  async function gui(text, an = false) {
+    if (dangGui) return; text = (text || '').trim().slice(0, 300); if (!text) return;
+    const list = ls();
+    list.push({ role: 'user', text, an }); while (list.length > 30) list.shift();
+    dangGui = true; veChat(); $('#aiGui').disabled = true;
+    try {
+      const contents = list.filter(m => !m.nx).map(m => ({ role: m.role, parts: [{ text: m.text }] }));
+      const t = await goiGemini(contents, hd ? loiNhacHoiDap() : loiNhacVai(c));
+      list.push({ role: 'model', text: t }); save();
+      dangGui = false; if (!conTrang()) return; veChat();
+      const o = docJSON(t);
+      if (!hd && S.ranhTay) docRoi(o.zh, () => { if (conTrang() && S.ranhTay && S.aiMode !== 'hoidap') ngheVaGui(); });
+      else if (o.zh) doc(o.zh);
+    } catch (e) {
+      list.pop(); dangGui = false; if (!conTrang()) return; veChat(); toast(e.message);
+      chat.insertAdjacentHTML('beforeend', `<div class="meo">⚠️ ${esc(e.message)}</div>`);
+    }
+    if ($('#aiGui')) $('#aiGui').disabled = false; save();
+  }
+  async function nhanXet() {
+    const noi = S.chat.filter(m => m.role === 'user' && !m.an);
+    if (noi.length < 2) return toast('Nói chuyện thêm vài câu rồi hãy nhận xét nhé');
+    if (dangGui) return;
+    S.ranhTay = false; if ($('#ranh')) $('#ranh').checked = false; speechSynthesis?.cancel();
+    const bien = S.chat.filter(m => !m.an && !m.nx).map(m => m.role === 'user' ? 'Anh Hảo: ' + m.text : '小林: ' + (docJSON(m.text).zh || '')).join('\n');
+    dangGui = true; veChat();
+    try {
+      const t = await goiGemini([{ role: 'user', parts: [{ text: bien }] }], LOI_NHAC_NHAN_XET);
+      S.chat.push({ role: 'model', text: t, nx: true }); save();
+    } catch (e) { toast(e.message); }
+    dangGui = false; if (conTrang()) veChat();
+  }
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { speechSynthesis?.cancel(); S.aiMode = b.dataset.mode; save(); viewAI(); });
+  document.querySelectorAll('[data-canh]').forEach(b => b.onclick = () => { if (S.canh === b.dataset.canh) return; speechSynthesis?.cancel(); S.canh = b.dataset.canh; S.chat = []; save(); viewAI(); });
+  if ($('#ranh')) $('#ranh').onchange = e => { S.ranhTay = e.target.checked; save(); toast(S.ranhTay ? 'Đã bật rảnh tay: 小林 nói xong sẽ tự nghe anh' : 'Đã tắt rảnh tay'); if (S.ranhTay && ls().length && !dangGui) ngheVaGui(); };
+  $('#aiGui').onclick = () => { const v = $('#aiIn').value; $('#aiIn').value = ''; gui(v); };
+  $('#aiIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#aiGui').click(); } };
+  $('#aiMic').onclick = () => ngheVaGui();
+  if ($('#nx')) $('#nx').onclick = nhanXet;
+  $('#moi').onclick = () => { speechSynthesis?.cancel(); if (hd) S.chatHD = []; else S.chat = []; save(); viewAI(); };
+  veChat();
+  if (!hd && !S.chat.length) gui('Hãy bắt đầu tình huống bằng câu chào / câu hỏi đầu tiên của bạn.', true);
+}
+
+/* =====================================================================
+   PINYIN & THANH ĐIỆU
+   ===================================================================== */
+function viewPinyin() {
+  const tones = [
+    ['妈', 'mā', 'Thanh 1 – ngang, cao', 'Giữ giọng cao và đều như hát nốt cao (cao hơn chữ không dấu).'],
+    ['麻', 'má', 'Thanh 2 – đi lên', 'Giống dấu sắc tiếng Việt, kéo dài hơn một chút.'],
+    ['马', 'mǎ', 'Thanh 3 – xuống thấp rồi lên', 'Gần giống dấu hỏi. Khi nói nhanh thường chỉ hạ thấp giọng.'],
+    ['骂', 'mà', 'Thanh 4 – rơi mạnh', 'Từ cao rơi xuống thật nhanh, dứt khoát (giống giọng ra lệnh).']
+  ];
+  const am = [
+    ['zh / ch / sh', 'Uốn lưỡi lên: zh ≈ «tr», ch ≈ «tr» bật hơi, sh ≈ «s» uốn lưỡi', '中 zhōng · 吃 chī · 是 shì'],
+    ['z / c / s', 'Lưỡi thẳng: z ≈ «ch» nhẹ, c ≈ «ts» bật hơi, s ≈ «x»', '在 zài · 菜 cài · 四 sì'],
+    ['j / q / x', 'Mặt lưỡi chạm ngạc: j ≈ «ch», q ≈ «ch» bật hơi, x ≈ «x» mỏng', '家 jiā · 七 qī · 谢 xiè'],
+    ['r', 'Gần «r» uốn lưỡi nhẹ, không rung', '人 rén · 热 rè'],
+    ['ü (u có hai chấm)', 'Tròn môi như «u» nhưng lưỡi đọc «i» (≈ «uy» khép)', '女 nǚ · 去 qù'],
+    ['b / p, d / t, g / k', 'p, t, k là âm bật hơi mạnh (đặt tờ giấy trước miệng sẽ bay)', '爸 bà · 怕 pà · 大 dà · 他 tā']
+  ];
+  app.innerHTML = `<a class="back" href="#/">‹ Lộ trình</a><h1 class="page"><span class="zh">拼音</span> Pinyin & thanh điệu</h1>
+    <div class="card"><h3>4 thanh điệu</h3><p class="muted">Cùng âm «ma» nhưng 4 thanh khác nhau là 4 nghĩa khác nhau. Bấm để nghe, rồi bấm 🎤 nói thử.</p>
+    <div class="tones">${tones.map(([zh, py, t, m]) => `<div class="tone" data-wrap><div class="zh">${zh}</div><div class="py">${py}</div><b style="font-size:13px">${t}</b><small>${m}</small>
+      <div class="row-btn" style="justify-content:center;margin-top:6px"><button class="say" data-say="${zh}">🔊</button><button class="mic" data-mic="${zh}">🎤</button></div><div class="kq" hidden style="margin-top:6px;text-align:left"></div></div>`).join('')}</div>
+    <p class="muted" style="margin-top:10px">Thanh nhẹ: không có dấu, đọc nhẹ và ngắn, ví dụ 吗 ma, 呢 ne, 的 de.</p></div>
+    <div class="card"><h3>Biến điệu cần nhớ</h3>
+      ${itemHTML(['你好', 'nǐ hǎo → ní hǎo', 'Hai thanh 3 liền nhau: chữ đầu đọc thành thanh 2'])}
+      ${itemHTML(['不是', 'bù + shì → bú shì', '不 đứng trước thanh 4 đọc thành thanh 2'])}
+      ${itemHTML(['一个', 'yī + gè → yí ge', '一 trước thanh 4 đọc thanh 2; trước thanh 1, 2, 3 đọc thanh 4 (一天 yì tiān)'])}
+    </div>
+    <div class="card"><h3>Những âm người Việt hay nhầm</h3><table class="am">${am.map(r => `<tr><td>${r[0]}</td><td>${r[1]}<br><span class="zh" style="color:var(--do)">${r[2]}</span></td></tr>`).join('')}</table></div>
+    <a class="btn full" href="#/bai/1/tu">Bắt đầu Bài 1 ›</a>`;
+}
+
+/* =====================================================================
+   CÀI ĐẶT
+   ===================================================================== */
+function viewCaiDat() {
+  napGiong();
+  const coGiong = giong.length > 0;
+  app.innerHTML = `<h1 class="page">⚙️ Cài đặt</h1>
+    <div class="card">
+      <label class="lb" for="rate">Tốc độ đọc: <span id="rv">${S.rate}</span></label>
+      <input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${S.rate}" style="width:100%;accent-color:var(--do)">
+      <label class="lb" for="voice">Giọng đọc tiếng Trung</label>
+      ${coGiong ? `<select id="voice"><option value="">Tự chọn</option>${giong.map(v => `<option value="${esc(v.name)}" ${v.name === S.voice ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>`
+      : `<p class="muted">⚠️ Chưa thấy giọng tiếng Trung trên máy. Android: Cài đặt → Hệ thống → Ngôn ngữ → Chuyển văn bản thành giọng nói → Công cụ Google → tải «Tiếng Trung (Trung Quốc)». iPhone: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung.</p>`}
+      <button class="btn vang nho" style="margin-top:10px" data-say="你好！我们一起学习汉语吧！">🔊 Nghe thử</button>
+      <label class="lb"><input type="checkbox" id="py" ${S.showPy ? 'checked' : ''}> Hiện pinyin (tắt đi khi muốn tập nhìn chữ Hán)</label>
+    </div>
+    <div class="card">
+      <label class="lb" for="ten" style="margin-top:0">Lời chào ở trang chủ</label>
+      <input type="text" id="ten" maxlength="30" placeholder="Ví dụ: Chào chồng yêu!" value="${esc(S.ten)}">
+      <p class="muted" style="margin:6px 0 0">Trang chủ sẽ hiện: «<span id="tenXem">${esc(S.ten)}</span> 加油！»</p>
+    </div>
+    <div class="card">
+      <h3>🔑 Khóa Gemini (trợ lý 小林)</h3>
+      <p class="muted">${S.key ? 'Đã lưu khóa: ' + esc(S.key.slice(0, 6)) + '••••' + esc(S.key.slice(-4)) : 'Chưa có khóa.'}</p>
+      <input type="password" id="k" placeholder="Dán khóa mới (AIza…)" autocomplete="off">
+      <label class="lb" for="model">Mô hình Gemini <small class="muted">(để trống = tự chọn bản mới nhất${S.modelDung ? ', đang dùng: ' + esc(S.modelDung) : ''})</small></label><input type="text" id="model" value="${esc(S.model)}" placeholder="Tự động">
+      <div class="row-btn" style="margin-top:10px"><button class="btn nho" id="luuK">Lưu</button>${S.key ? '<button class="btn vien nho" id="xoaK">Xóa khóa</button>' : ''}</div>
+    </div>
+    <div class="card">
+      <h3>📦 Tiến độ học</h3>
+      <p class="muted">Tiến độ lưu ngay trên trình duyệt của máy này. Đổi máy thì dùng Sao lưu / Khôi phục.</p>
+      <div class="row-btn"><button class="btn vien nho" id="sl">⬇ Sao lưu</button><label class="btn vien nho">⬆ Khôi phục<input type="file" id="kp" accept=".json,application/json" hidden></label><button class="btn vien nho" id="reset" style="color:#555;border-color:#bbb">Học lại từ đầu</button></div>
+    </div>
+    <p class="muted" style="text-align:center">Tiếng Trung giao tiếp · 每天说中文<br>Nội dung bám theo từ vựng HSK 1–3</p>`;
+  $('#rate').oninput = e => { S.rate = +e.target.value; $('#rv').textContent = S.rate; save(); };
+  if ($('#voice')) $('#voice').onchange = e => { S.voice = e.target.value; save(); doc('你好'); };
+  $('#ten').oninput = e => { S.ten = e.target.value.trim(); $('#tenXem').textContent = S.ten; save(); };
+  $('#py').onchange = e => { S.showPy = e.target.checked; save(); };
+  $('#luuK').onclick = () => { const v = $('#k').value.trim(); if (v) S.key = v; S.model = $('#model').value.trim(); save(); toast('Đã lưu'); viewCaiDat(); };
+  if ($('#xoaK')) $('#xoaK').onclick = () => { S.key = ''; save(); viewCaiDat(); };
+  $('#sl').onclick = () => {
+    const data = { ...S, key: '' };
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = 'tien-do-tieng-trung-' + homNay() + '.json'; a.click(); toast('Đã tải file sao lưu');
+  };
+  $('#kp').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then(t => { const d = JSON.parse(t); if (!d.days) throw 0; S = Object.assign(MAC_DINH(), d, { key: S.key }); save(); capNhatStreak(); toast('Đã khôi phục tiến độ'); viewCaiDat(); }).catch(() => toast('File không hợp lệ'));
+  };
+  $('#reset').onclick = () => { if (confirm('Xóa toàn bộ tiến độ và học lại từ đầu?')) { const k = S.key; S = MAC_DINH(); S.key = k; save(); capNhatStreak(); toast('Đã đặt lại'); location.hash = '#/'; } };
+}
+
+/* ---------- Khởi động ---------- */
+capNhatStreak();
+route();

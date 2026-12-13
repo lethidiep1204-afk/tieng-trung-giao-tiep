@@ -1,0 +1,52 @@
+# App "Tiếng Trung giao tiếp – 每天说中文"
+
+App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 60 ngày (20 bài × 3 ngày), nghe phát âm, luyện nói có chấm điểm, thẻ từ, 5 trò chơi ôn tập, trợ lý AI Gemini đóng vai để luyện hội thoại.
+
+## Các tệp trong thư mục
+| Tệp | Dùng để |
+|---|---|
+| index.html | Trang chính của app |
+| style.css | Màu sắc, giao diện (đỏ – vàng) |
+| app.js | Phần chạy app (không cần sửa) |
+| data.js | **Nội dung 20 bài học** – sửa / thêm bài ở đây |
+| img/ | 4 hình nền cổ phong (mỗi cảnh 2 bản: `-doc` cho điện thoại, `-ngang` cho máy tính) |
+| manifest.json, icon-192.png, icon-512.png, icon.svg | Biểu tượng khi thêm app ra màn hình chính |
+
+## 1. Đăng lên GitHub Pages (miễn phí)
+1. Vào github.com, đăng nhập tài khoản **lethidiep1204-afk**.
+2. Bấm **+** (góc trên phải) → **New repository** → tên kho: `tieng-trung-giao-tiep` → chọn **Public** → **Create repository**.
+3. Bấm **uploading an existing file** → kéo thả **tất cả các tệp và thư mục `img`** (mở thư mục app rồi chọn hết bên trong, không kéo cả thư mục ngoài cùng) → **Commit changes**.
+4. Vào **Settings** → **Pages** → mục *Branch* chọn **main** và **/(root)** → **Save**.
+5. Đợi 1–2 phút, địa chỉ app là: `https://lethidiep1204-afk.github.io/tieng-trung-giao-tiep/`
+
+## 2. Cài lên điện thoại của anh
+- **Android (Chrome):** mở địa chỉ trên → bấm dấu ⋮ → **Thêm vào màn hình chính**.
+- **iPhone (Safari):** mở địa chỉ → bấm nút Chia sẻ → **Thêm vào MH chính**.
+- Lần đầu bấm 🎤 trình duyệt sẽ hỏi quyền micro → chọn **Cho phép**.
+- Nếu bấm 🔊 không có tiếng: vào *Cài đặt* trong app, làm theo hướng dẫn tải giọng tiếng Trung.
+
+## 3. Trợ lý ảo 小林 (Tiểu Lâm)
+**Bật một lần:** mở https://aistudio.google.com/apikey , đăng nhập Gmail → **Create API key** → chép khóa (bắt đầu bằng `AIza…`) → trong app vào **Luyện AI** → dán khóa → **Lưu khóa**. Khóa chỉ lưu trên điện thoại đó, không nằm trong mã nguồn.
+
+- **🎭 Đóng vai luyện nói:** chọn tình huống (Bài hôm nay, Tán gẫu, Nhà hàng, Mua sắm, Khách sạn, Taxi, Sân bay, Gặp đối tác, Gọi điện hẹn, Luyện HSK nói). 小林 biết anh đã học những bài nào và ưu tiên dùng từ đã học.
+- **🎧 Rảnh tay:** tích ô này, 小林 nói xong app tự bật micro nghe anh trả lời rồi tự gửi – nói chuyện liên tục không cần bấm.
+- **🏁 Kết thúc & nhận xét:** chấm điểm buổi luyện, chỉ câu cần sửa, gợi ý từ nên học thêm.
+- **❓ Hỏi đáp:** hỏi bằng tiếng Việt (gõ hoặc bấm 🎤 nói tiếng Việt): dịch câu, cách nói lịch sự, ngữ pháp, văn hóa giao tiếp.
+- App tự chọn bản Gemini mới nhất còn chạy (dòng 3.x). Nếu Google đổi tên mô hình, vào *Cài đặt* để trống ô «Mô hình Gemini».
+
+## 4. Cách tự thêm bài mới
+1. Mở `data.js` (trên GitHub bấm vào tệp → biểu tượng bút chì ✏️).
+2. Chép nguyên một khối bài từ `{` đến `},` → dán xuống cuối danh sách (trước dòng `];`).
+3. Sửa `id` thành số tiếp theo (21, 22…), sửa tên bài, từ, câu, hội thoại theo mẫu:
+   - Từ / câu: `["chữ Hán", "pinyin", "nghĩa tiếng Việt"],`
+   - Hội thoại: `["Người nói", "chữ Hán", "pinyin", "nghĩa"],`
+4. Bấm **Commit changes**. Lộ trình tự tăng thêm 3 ngày cho mỗi bài mới.
+
+## 5. Lưu ý
+- Tiến độ học lưu trên trình duyệt của máy. Đổi máy: *Cài đặt → Sao lưu* rồi *Khôi phục* trên máy mới.
+- Luyện nói và AI cần có mạng Internet.
+
+## 6. Đổi ảnh / lời chào
+- Hình nền theo chương: Chương 1 Hồ sen · Chương 2 Trúc xanh · Chương 3 Thu Trường Thành · Chương 4 Trăng Giang Nam · Chương 5 xoay vòng cả 4 cảnh.
+- Muốn thay ảnh: giữ đúng tên tệp (vd. `ho-sen-doc.webp`, `ho-sen-ngang.webp`) rồi tải đè lên trong thư mục `img` trên GitHub.
+- Lời chào «Chào chồng yêu!» sửa được trong app: *Cài đặt → Lời chào ở trang chủ*.

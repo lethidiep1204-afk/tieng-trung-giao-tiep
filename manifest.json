@@ -1,0 +1,14 @@
+{
+  "name": "Tiếng Trung giao tiếp – 每天说中文",
+  "short_name": "Tiếng Trung",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4ecdd",
+  "theme_color": "#a8443a",
+  "lang": "vi",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
