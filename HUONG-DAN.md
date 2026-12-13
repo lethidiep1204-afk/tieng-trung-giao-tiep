@@ -52,3 +52,10 @@ App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 90 n
 - Hình nền theo chương: Chương 1 Hồ sen · Chương 2 Trúc xanh · Chương 3 Thu Trường Thành · Chương 4 Trăng Giang Nam · Chương 5–7 xoay vòng cả 4 cảnh. Trong bài học, ảnh của chương hiện mờ phía sau.
 - Muốn thay ảnh: giữ đúng tên tệp (vd. `ho-sen-doc.webp`, `ho-sen-ngang.webp`) rồi tải đè lên trong thư mục `img` trên GitHub.
 - Lời chào «Chào chồng yêu!» sửa được trong app: *Cài đặt → Lời chào ở trang chủ*.
+
+## 7. 🎬 Lồng tiếng phim (YouTube)
+- Vào **Trò chơi → Lồng tiếng phim** (hoặc ô «Lồng tiếng phim» ở trang chủ).
+- Dán link một video YouTube **công khai**, có lời thoại tiếng Trung, nên dài 1–3 phút → bấm «小林 xem phim & làm phụ đề». 小林 (Gemini) chỉ xem 3 phút đầu; gói miễn phí xem được tối đa 8 tiếng video mỗi ngày.
+- Chọn nhân vật muốn lồng tiếng → «▶ Phát từ đầu». Đến lời của nhân vật đó, phim tự tắt tiếng, anh nói vào micro, app chấm điểm; bấm «Nghe phim gốc», «Lồng lại» hoặc «Tiếp».
+- Phụ đề lệch giờ: mở «Lời thoại», bấm −½s / +½s ở câu bị lệch; câu sai thì bấm 🗑 để xóa.
+- Một số video bị chủ kênh chặn phát ngoài YouTube – khi đó chọn video khác.

@@ -30,6 +30,7 @@ const ANH_MUC = {
   ai: "trang-giang-nam",     // Trợ lý 小林
   caidat: "ho-sen",          // Cài đặt
   pinyin: "truc-xanh",       // Pinyin
+  phim: "thu-truong-thanh",  // Lồng tiếng phim
   hsk1: "ho-sen", hsk2: "truc-xanh", hsk3: "thu-truong-thanh", hsk4: "trang-giang-nam", hsk5: "ho-sen"
 };
 

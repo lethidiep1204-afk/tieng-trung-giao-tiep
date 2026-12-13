@@ -291,3 +291,29 @@ table.am td:first-child{font-weight:700; color:var(--do); white-space:nowrap}
 .da-the{font-size:16px}
 .nav a{font-size:10.5px}
 .nav a span{font-size:20px}
+
+/* Lồng tiếng phim */
+.tieu-muc{font-family:var(--serif); margin:18px 0 8px}
+.phim-o{display:flex; gap:12px; align-items:center; background:var(--giay); border:1px solid var(--vien); border-radius:14px; padding:8px; margin-bottom:8px; text-decoration:none; color:inherit}
+.phim-o img{width:120px; aspect-ratio:16/9; object-fit:cover; border-radius:10px; flex:none; background:#e9dcc8}
+.phim-o .ten{display:flex; flex-direction:column; gap:2px; min-width:0}
+.phim-o small{color:var(--mo); font-size:12.5px}
+.phim-o .best{font-size:12px; color:var(--xanh); font-weight:600}
+.phim-the{display:flex; align-items:center; gap:12px; padding:14px; margin:10px 0; border-radius:16px; text-decoration:none; color:var(--chu); background:linear-gradient(120deg,var(--vang-nhat),var(--giay)); border:1.5px solid #e7d3a6}
+.phim-the .ic{font-size:30px} .phim-the small{display:block; color:var(--mo); font-size:12.5px}
+.khung-phim{position:relative; width:100%; aspect-ratio:16/9; border-radius:14px; overflow:hidden; background:#1b1410}
+.khung-phim iframe,.khung-phim #yt{position:absolute; inset:0; width:100%; height:100%}
+.phu-de{margin-top:8px; background:var(--giay); border:1.5px solid var(--vang); border-radius:14px; padding:12px; text-align:center; min-height:92px}
+.phu-de .zh{font-size:24px; font-weight:500}
+.phu-de .py{color:var(--do)} .phu-de .vi{color:var(--mo); font-size:14.5px}
+.phu-de .kq{border:0; background:transparent; text-align:left}
+.long-nhac{margin-top:6px; font-weight:700; color:var(--do); animation:nhay 1s infinite}
+@keyframes nhay{50%{opacity:.4}}
+details.card summary{cursor:pointer; font-size:14.5px}
+.cau-phim{display:flex; gap:8px; align-items:flex-start; padding:8px 0; border-bottom:1px dashed var(--vien)}
+.cau-phim .txt{flex:1; min-width:0} .cau-phim .zh{font-size:17px} .cau-phim .py{color:var(--do); font-size:13px} .cau-phim .vi{color:var(--mo); font-size:13px}
+.nho-t{border:1px solid var(--vien); background:var(--vang-nhat); border-radius:8px; padding:4px 6px; font-size:12px; flex:none}
+.chinh{display:flex; flex-direction:column; gap:3px; flex:none}
+.chinh button{border:1px solid var(--vien); background:#fff; border-radius:7px; font-size:11px; padding:2px 5px}
+@media (prefers-reduced-motion:reduce){.long-nhac{animation:none}}
+.chip{text-decoration:none}

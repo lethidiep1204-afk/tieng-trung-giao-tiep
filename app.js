@@ -19,7 +19,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 
 /* ---------- Lưu tiến độ ---------- */
 const LS = 'tieng-trung-giao-tiep-v1';
-const MAC_DINH = () => ({ days: {}, cards: {}, streak: { last: '', count: 0 }, rate: 0.85, voice: '', showPy: true, key: '', model: '', modelDung: '', aiMode: 'vai', chatHD: [], ranhTay: false, best: {}, chat: [], canh: 'homnay', noi: {}, ten: 'Chào chồng yêu!' });
+const MAC_DINH = () => ({ days: {}, cards: {}, streak: { last: '', count: 0 }, rate: 0.85, voice: '', showPy: true, key: '', model: '', modelDung: '', aiMode: 'vai', chatHD: [], ranhTay: false, best: {}, chat: [], canh: 'homnay', noi: {}, ten: 'Chào chồng yêu!', phim: [] });
 let S = (() => { try { return Object.assign(MAC_DINH(), JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return MAC_DINH(); } })();
 function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } }
 
@@ -205,11 +205,13 @@ document.addEventListener('click', e => {
 function route() {
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
   if ('speechSynthesis' in window) speechSynthesis.cancel();
-  document.querySelectorAll('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === (['bai', 'pinyin'].includes(p) ? '' : (p || ''))));
+  clearInterval(phimTimer);
+  document.querySelectorAll('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === (['bai', 'pinyin'].includes(p) ? '' : p === 'phim' ? 'choi' : (p || ''))));
   const baiR = p === 'bai' ? BAI_HOC.find(x => x.id === +a) : null;
   datNen(baiR ? anhBai(baiR) : p === 'hsk' ? ANH_MUC['hsk' + (+a || 1)] : (p && ANH_MUC[p]) || '');
   if (p === 'bai') viewBai(+a || 1, b || 'tu');
   else if (p === 'hsk') viewHSK(a, b);
+  else if (p === 'phim') viewPhim(a);
   else if (p === 'the') viewThe();
   else if (p === 'choi') viewChoi(a);
   else if (p === 'ai') viewAI();
@@ -268,6 +270,7 @@ function viewHome() {
     </section>
     ${today}
     <a class="bai" href="#/hsk" style="border-color:var(--vang)"><span class="zhbig">词汇</span><span class="ten">Kho từ HSK 1–5<small>${Object.values(HSK_CAP).reduce((a, v) => a + v.length, 0)} từ · lộ trình học HSK 1–3, HSK 4–5 mở rộng</small></span><span>›</span></a>
+    <a class="bai" href="#/phim" style="border-color:var(--vang)"><span class="zhbig">配音</span><span class="ten">🎬 Lồng tiếng phim<small>Phim ngắn YouTube · đóng vai nhân vật, chấm điểm</small></span><span>›</span></a>
     <a class="bai" href="#/pinyin" style="border-color:var(--vang)"><span class="zhbig">拼音</span><span class="ten">Ôn pinyin & 4 thanh điệu<small>Nên xem trước khi bắt đầu – có so sánh với dấu tiếng Việt</small></span><span>›</span></a>
     ${chuong}
     <p class="muted" style="text-align:center;margin-top:20px">Mỗi bài có 3 ngày: ● Từ vựng ● Mẫu câu ● Hội thoại · mỗi ngày thêm 7–8 từ HSK</p>`;
@@ -428,7 +431,8 @@ function viewChoi(ma) {
     app.innerHTML = biaMuc('choi', 'Trò chơi ôn tập', '游戏', 'Vừa chơi vừa nhớ từ') + `
       <label class="lb" for="pv">Lấy từ và câu trong:</label><select id="pv">${opts}</select>
       <p class="muted" id="pvInfo"></p>
-      <div class="games">${TRO_CHOI.map(t => `<a class="game-tile" href="#/choi/${t.ma}"><span class="ic">${t.ic}</span><b>${t.ten}</b><small>${t.mo}</small>${S.best[t.ma] != null ? `<span class="best">Kỷ lục: ${S.best[t.ma]}</span>` : ''}</a>`).join('')}</div>`;
+      <a class="phim-the" href="#/phim"><span class="ic">🎬</span><span><b>Lồng tiếng phim</b><small>Dán link YouTube, 小林 làm phụ đề, anh đóng vai nhân vật và nói thay lời</small></span><span>›</span></a>
+    <div class="games">${TRO_CHOI.map(t => `<a class="game-tile" href="#/choi/${t.ma}"><span class="ic">${t.ic}</span><b>${t.ten}</b><small>${t.mo}</small>${S.best[t.ma] != null ? `<span class="best">Kỷ lục: ${S.best[t.ma]}</span>` : ''}</a>`).join('')}</div>`;
     const pv = $('#pv'); pv.value = phamVi;
     const info = () => { const p = poolTheoPhamVi(); $('#pvInfo').textContent = `${p.length} từ và câu sẽ xuất hiện trong trò chơi.`; };
     pv.onchange = () => { phamVi = pv.value; info(); }; info();
@@ -815,6 +819,168 @@ function viewHSK(a, b) {
   $('#themCap').onclick = () => { themTu(ds); save(); toast(`Đã thêm ${ds.length} từ HSK ${L} vào Thẻ từ`); viewHSK(L); };
   $('#choiCap').onclick = () => { phamVi = 'hsk' + L; location.hash = '#/choi'; };
   ve();
+}
+
+/* =====================================================================
+   🎬 LỒNG TIẾNG PHIM (YouTube)
+   Dán link YouTube công khai → 小林 (Gemini) xem phim, làm phụ đề có thời gian
+   → xem phụ đề song ngữ hoặc đóng vai một nhân vật để lồng tiếng, chấm điểm.
+   ===================================================================== */
+const ytId = u => { u = String(u || '').trim(); const m = u.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(u) ? u : ''); };
+let ytSan = null, phimTimer = null;
+function napYT() {
+  if (window.YT && YT.Player) return Promise.resolve();
+  if (ytSan) return ytSan;
+  ytSan = new Promise((res, rej) => {
+    window.onYouTubeIframeAPIReady = res;
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytSan = null; rej(new Error('Không tải được trình phát YouTube. Kiểm tra mạng rồi thử lại.')); };
+    document.head.appendChild(s);
+  });
+  return ytSan;
+}
+const giayStr = t => { t = Math.max(0, +t || 0); return Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0'); };
+const GOI_Y_TIM = [
+  ['Hội thoại hằng ngày', '中文 日常对话 情景 字幕'], ['Gọi đồ ăn, trà sữa', '点外卖 奶茶 中文对话'], ['Đi taxi, gọi xe', '打车 中文口语 对话'],
+  ['Công sở, văn phòng', '职场 中文 短剧 对话'], ['Du lịch Trung Quốc', '旅游 中文口语 情景对话'], ['Hội thoại HSK 1–3', 'HSK 情景对话 字幕']
+];
+const LOI_NHAC_PHIM = `Bạn là trợ lý làm phụ đề lồng tiếng cho người Việt Nam học tiếng Trung giao tiếp (trình độ HSK 1–3).
+Hãy xem kỹ video (phần được gửi, tối đa 3 phút đầu) và liệt kê TẤT CẢ lời thoại tiếng Phổ thông theo đúng thứ tự thời gian.
+Với mỗi câu ghi:
+- "bd", "kt": giây bắt đầu và kết thúc (số thập phân, chính xác theo lúc người nói thật sự mở miệng và dừng nói);
+- "ai": người nói, đặt tên ngắn bằng tiếng Việt (vd. "Anh khách", "Cô phục vụ") hoặc tên nhân vật nếu video có; cùng một người luôn dùng cùng một tên;
+- "zh": chữ Hán giản thể đúng như người nói nói; "py": pinyin có dấu thanh; "vi": nghĩa tiếng Việt tự nhiên.
+Câu dài trên 20 chữ thì tách thành câu ngắn hơn. Bỏ qua nhạc nền và lời không rõ. Không bịa lời không có trong video.
+Nếu video không có lời thoại tiếng Trung, để "cau" rỗng và nói lý do trong "ghi_chu".
+Chỉ trả về JSON:
+{"ten":"tên ngắn cho đoạn phim (tiếng Việt)","trinh_do":"HSK ?","nhan_vat":["…"],"cau":[{"bd":0,"kt":0,"ai":"","zh":"","py":"","vi":""}],"ghi_chu":""}`;
+
+async function lamPhuDe(url, vid) {
+  const contents = [{ role: 'user', parts: [
+    { fileData: { fileUri: 'https://www.youtube.com/watch?v=' + vid }, videoMetadata: { startOffset: '0s', endOffset: '180s' } },
+    { text: 'Làm phụ đề lồng tiếng cho video này theo đúng hướng dẫn.' }
+  ] }];
+  const t = await goiGemini(contents, LOI_NHAC_PHIM);
+  const o = docJSON(t);
+  const cau = (Array.isArray(o.cau) ? o.cau : []).map(c => ({ t0: Math.max(0, +c.bd || 0), t1: Math.max(+c.kt || 0, (+c.bd || 0) + 0.8), ai: String(c.ai || 'Người nói'), zh: String(c.zh || ''), py: String(c.py || ''), vi: String(c.vi || '') }))
+    .filter(c => /[㐀-鿿]/.test(c.zh)).sort((a, b) => a.t0 - b.t0);
+  if (!cau.length) throw new Error(o.ghi_chu ? '小林: ' + o.ghi_chu : 'Không tìm thấy lời thoại tiếng Trung trong 3 phút đầu của video này.');
+  return { id: 'p' + Date.now(), vid, url, ten: String(o.ten || 'Phim ' + (S.phim.length + 1)), trinhDo: String(o.trinh_do || ''), cau, best: null, ngay: homNay() };
+}
+
+function viewPhim(id) {
+  clearInterval(phimTimer);
+  if (id) return xemPhim(id);
+  const ds = S.phim || [];
+  app.innerHTML = biaMuc('phim', 'Lồng tiếng phim', '配音', 'Đóng vai nhân vật, nói thay lời') + `
+    <div class="card">
+      <h3>➕ Thêm phim từ YouTube</h3>
+      <p class="muted" style="margin-top:0">Dán link một video YouTube <b>công khai</b> có lời thoại tiếng Trung (nên chọn đoạn 1–3 phút). 小林 sẽ xem phim và làm phụ đề có thời gian để anh lồng tiếng.</p>
+      <input type="text" id="link" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" inputmode="url">
+      <button class="btn full" id="lam" style="margin-top:10px">🎬 小林 xem phim & làm phụ đề</button>
+      <div id="tt" class="muted" style="margin-top:8px"></div>
+      ${S.key ? '' : '<p class="muted">⚠️ Cần khóa Gemini – vào mục <a href="#/ai">小林 AI</a> dán khóa trước.</p>'}
+    </div>
+    <h3 class="tieu-muc">📼 Phim của anh (${ds.length})</h3>
+    ${ds.length ? ds.map(p => `<a class="phim-o" href="#/phim/${p.id}">
+        <img src="https://i.ytimg.com/vi/${esc(p.vid)}/mqdefault.jpg" alt="" loading="lazy">
+        <span class="ten"><b>${esc(p.ten)}</b><small>${p.cau.length} câu · ${esc([...new Set(p.cau.map(c => c.ai))].join(', '))}${p.trinhDo ? ' · ' + esc(p.trinhDo) : ''}</small>${p.best != null ? `<span class="best">Điểm cao nhất: ${p.best}</span>` : ''}</span></a>`).join('')
+      : '<p class="muted">Chưa có phim nào. Dán link ở trên, hoặc tìm phim theo gợi ý bên dưới.</p>'}
+    <div class="card"><h3>🔎 Gợi ý tìm phim trên YouTube</h3>
+      <p class="muted" style="margin-top:0">Bấm để mở YouTube, chọn video ngắn có phụ đề tiếng Trung, chép link rồi dán vào ô ở trên.</p>
+      <div class="chips" style="flex-wrap:wrap">${GOI_Y_TIM.map(([t, q]) => `<a class="chip" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}">${t}</a>`).join('')}</div></div>`;
+  $('#lam').onclick = async () => {
+    const url = $('#link').value.trim(), vid = ytId(url);
+    if (!vid) return toast('Link YouTube chưa đúng');
+    if (!S.key) return toast('Cần dán khóa Gemini trong mục 小林 AI trước');
+    const b = $('#lam'); b.disabled = true; $('#tt').textContent = '⏳ 小林 đang xem phim và chép lời thoại… (khoảng 20–60 giây)';
+    try {
+      const p = await lamPhuDe(url, vid);
+      S.phim = [p, ...(S.phim || [])]; save();
+      toast('Xong phụ đề: ' + p.cau.length + ' câu'); location.hash = '#/phim/' + p.id;
+    } catch (e) { $('#tt').textContent = '⚠️ ' + e.message; b.disabled = false; }
+  };
+}
+
+function xemPhim(id) {
+  const p = (S.phim || []).find(x => x.id === id); if (!p) { location.hash = '#/phim'; return; }
+  const vai = [...new Set(p.cau.map(c => c.ai))];
+  let player = null, vaiChon = '', daLong = {}, diem = {}, dangCho = null;
+  app.innerHTML = `<a class="back" href="#/phim">‹ Danh sách phim</a>
+    <h1 class="page" style="font-size:19px">🎬 ${esc(p.ten)}</h1>
+    <div class="khung-phim"><div id="yt"></div></div>
+    <div class="phu-de" id="pd"><div class="muted">Bấm ▶ để xem. Phụ đề hiện ở đây.</div></div>
+    <label class="lb" for="vai" style="margin-top:6px">Anh lồng tiếng cho:</label>
+    <select id="vai"><option value="">— Chỉ xem phụ đề —</option>${vai.map(v => `<option>${esc(v)}</option>`).join('')}</select>
+    <div class="row-btn" style="margin:10px 0"><button class="btn" id="tuDau">▶ Phát từ đầu</button><button class="btn vien" id="dung">⏸ Dừng</button><button class="btn vien nho" id="xoaP" style="color:#777;border-color:#bbb">🗑 Xóa phim</button></div>
+    <div id="ketQua"></div>
+    <details class="card"><summary><b>📜 Lời thoại (${p.cau.length} câu)</b> – bấm một câu để xem; chỉnh giờ nếu phụ đề lệch</summary><div id="dsCau"></div></details>`;
+  const pd = $('#pd');
+  const veCau = () => {
+    $('#dsCau').innerHTML = p.cau.map((c, i) => `<div class="cau-phim" data-i="${i}">
+      <button class="nho-t" data-tua="${i}">${giayStr(c.t0)}</button>
+      <div class="txt"><small class="muted">${esc(c.ai)}</small><div class="zh">${esc(c.zh)}</div>${S.showPy ? `<div class="py">${esc(c.py)}</div>` : ''}<div class="vi">${esc(c.vi)}</div></div>
+      <span class="chinh"><button data-lui="${i}" title="Sớm hơn 0,5 giây">−½s</button><button data-toi="${i}" title="Muộn hơn 0,5 giây">+½s</button><button data-xoa="${i}" title="Xóa câu">🗑</button></span></div>`).join('');
+  };
+  veCau();
+  $('#dsCau').onclick = e => {
+    const g = k => e.target.closest('[data-' + k + ']')?.dataset[k];
+    let i;
+    if ((i = g('tua')) != null && player) { player.seekTo(Math.max(0, p.cau[i].t0 - 0.3), true); player.playVideo(); }
+    else if ((i = g('lui')) != null) { p.cau[i].t0 = Math.max(0, p.cau[i].t0 - 0.5); p.cau[i].t1 -= 0.5; save(); veCau(); }
+    else if ((i = g('toi')) != null) { p.cau[i].t0 += 0.5; p.cau[i].t1 += 0.5; save(); veCau(); }
+    else if ((i = g('xoa')) != null) { p.cau.splice(i, 1); save(); veCau(); }
+  };
+  const hienCau = (c, them = '') => { pd.innerHTML = c ? `<small class="muted">${esc(c.ai)}</small><div class="zh">${esc(c.zh)}</div>${S.showPy ? `<div class="py">${esc(c.py)}</div>` : ''}<div class="vi">${esc(c.vi)}</div>${them}` : '<div class="muted">…</div>'; };
+  const tongKet = () => {
+    const ds = Object.values(diem); if (!vaiChon || !ds.length) return;
+    const tb = Math.round(ds.reduce((a, b) => a + b, 0) / ds.length);
+    if (p.best == null || tb > p.best) p.best = tb; save();
+    $('#ketQua').innerHTML = `<div class="card end"><div style="font-size:40px">${tb >= 85 ? '🏆' : tb >= 60 ? '👍' : '💪'}</div><div class="score">${tb}</div>
+      <div class="muted">Điểm lồng tiếng vai «${esc(vaiChon)}» · ${ds.length} câu · cao nhất ${p.best}</div>
+      <p>${tb >= 85 ? '太棒了！Lồng tiếng như người bản xứ!' : tb >= 60 ? '不错！Luyện thêm vài lần nữa nhé.' : '加油！Xem phụ đề vài lần rồi lồng lại.'}</p></div>`;
+  };
+  const xuLyLong = async (i) => {
+    const c = p.cau[i]; dangCho = i;
+    player.mute();
+    hienCau(c, `<div class="long-nhac">🎤 Đến lượt anh! Nói câu này…</div>`);
+    if (!SR) { hienCau(c, `<div class="kq">${loiMic('unsupported')}</div>`); player.pauseVideo(); return; }
+    let ketqua;
+    try { ketqua = { alts: await nghe() }; } catch (e) { ketqua = { loi: e }; }
+    if (dangCho !== i) return;
+    player.pauseVideo();
+    if (ketqua.alts) { const k = chamDiem(c.zh, ketqua.alts); diem[i] = k.diem; hienCau(c, `<div class="kq">${ketQuaHTML(c.zh, ketqua.alts)}</div>`); }
+    else hienCau(c, `<div class="kq">${loiMic(ketqua.loi)}</div>`);
+    pd.insertAdjacentHTML('beforeend', `<div class="row-btn" style="justify-content:center;margin-top:8px"><button class="btn vang nho" id="nghePM">🔊 Nghe phim gốc</button><button class="btn vien nho" id="longLai">↺ Lồng lại</button><button class="btn nho" id="tiep">▶ Tiếp</button></div>`);
+    $('#tiep').onclick = () => { dangCho = null; player.unMute(); player.seekTo(c.t1, true); player.playVideo(); };
+    $('#longLai').onclick = () => { dangCho = null; delete daLong[i]; player.seekTo(Math.max(0, c.t0 - 1.2), true); player.unMute(); player.playVideo(); };
+    $('#nghePM').onclick = () => { dangCho = 'nghe'; player.unMute(); player.seekTo(Math.max(0, c.t0 - 0.2), true); player.playVideo(); const dung = setInterval(() => { if (player.getCurrentTime() >= c.t1 + 0.2) { player.pauseVideo(); clearInterval(dung); dangCho = i; } }, 150); };
+  };
+  napYT().then(() => {
+    player = new YT.Player('yt', {
+      videoId: p.vid, width: '100%', height: '100%',
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0 },
+      events: {
+        onError: e => { pd.innerHTML = `<div class="kq yeu">⚠️ Video này không cho phát nhúng ngoài YouTube (mã ${e.data}). Hãy chọn video khác.</div>`; },
+        onStateChange: e => { if (e.data === 0) { tongKet(); daLong = {}; } }
+      }
+    });
+    phimTimer = setInterval(() => {
+      if (!player || !player.getCurrentTime || !location.hash.startsWith('#/phim/')) { if (!location.hash.startsWith('#/phim/')) clearInterval(phimTimer); return; }
+      if (dangCho != null) { if (typeof dangCho === 'number' && player.getCurrentTime() >= p.cau[dangCho].t1 + 0.1 && player.getPlayerState() === 1) player.pauseVideo(); return; }
+      if (player.getPlayerState() !== 1) return;
+      const t = player.getCurrentTime();
+      const i = p.cau.findIndex(c => t >= c.t0 - 0.05 && t < c.t1 + 0.15);
+      if (i < 0) return;
+      const c = p.cau[i];
+      if (vaiChon && c.ai === vaiChon && !daLong[i]) { daLong[i] = true; xuLyLong(i); return; }
+      if (pd.dataset.i !== String(i)) { pd.dataset.i = i; hienCau(c); }
+    }, 120);
+  }).catch(e => { pd.innerHTML = `<div class="kq yeu">⚠️ ${esc(e.message)}</div>`; });
+  $('#vai').onchange = e => { vaiChon = e.target.value; daLong = {}; diem = {}; $('#ketQua').innerHTML = ''; toast(vaiChon ? `Anh lồng tiếng vai «${vaiChon}». Bấm ▶ Phát từ đầu.` : 'Chế độ xem phụ đề'); };
+  $('#tuDau').onclick = () => { if (!player || !player.seekTo) return toast('Trình phát đang tải, đợi chút nhé'); dangCho = null; daLong = {}; diem = {}; $('#ketQua').innerHTML = ''; player.unMute(); player.seekTo(0, true); player.playVideo(); };
+  $('#dung').onclick = () => { if (player && player.pauseVideo) player.pauseVideo(); };
+  $('#xoaP').onclick = () => { if (!$('#xoaP').dataset.ok) { $('#xoaP').dataset.ok = 1; $('#xoaP').textContent = 'Bấm lần nữa để xóa'; return; } S.phim = S.phim.filter(x => x.id !== id); save(); location.hash = '#/phim'; };
 }
 
 /* =====================================================================
