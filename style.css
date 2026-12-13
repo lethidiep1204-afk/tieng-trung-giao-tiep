@@ -271,3 +271,23 @@ table.am td:first-child{font-weight:700; color:var(--do); white-space:nowrap}
 .nx-diem{font-family:var(--serif); font-size:40px; font-weight:700; color:var(--xanh); line-height:1}
 .nx-diem small{font-size:16px; color:var(--mo)}
 .trang-thai{background:var(--vang-nhat); border:1px solid #e7d3a6; border-radius:12px; padding:8px 12px; font-size:14px; text-align:center; margin-bottom:6px}
+
+/* Hình nền mờ phía sau các trang */
+#nen{position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:0; transition:opacity .4s;
+  background-image:var(--nen-doc); background-size:cover; background-position:center bottom}
+#nen.co{opacity:.22}
+#nen::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(244,236,221,.55),rgba(244,236,221,.25) 70%,rgba(244,236,221,.1))}
+@media (min-width:700px){ #nen{background-image:var(--nen-ngang); background-position:center} }
+.item-wrap,.card,.bai,.bubble{backdrop-filter:blur(2px)}
+.bai-bia.muc{margin-top:0}
+/* Từ HSK */
+.hsk-ngay{display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-top:10px; padding:9px 12px; border-radius:12px; background:var(--xanh-nhat); border:1px solid #c6ddd7; color:var(--chu); text-decoration:none; font-size:14px}
+.hsk-ngay .zh{color:var(--do); font-size:15px}
+.seg.cap{display:flex}
+.seg.cap a{flex:1; text-align:center; border-radius:10px; padding:8px 4px; font-weight:600; font-size:13.5px; color:var(--mo); text-decoration:none}
+.seg.cap a.on{background:var(--do); color:#fff8ef}
+.tu-hsk .zh{font-size:22px}
+.so-tt{font-size:11px; color:var(--mo); align-self:flex-start}
+.da-the{font-size:16px}
+.nav a{font-size:10.5px}
+.nav a span{font-size:20px}

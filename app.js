@@ -37,6 +37,12 @@ const soNgayXong = () => Object.keys(S.days).length;
 const baiTienDo = id => [1, 2, 3].map(k => !!S.days[(id - 1) * 3 + k]);
 const streakHienTai = () => (S.streak.last === homNay() || S.streak.last === congNgay(-1)) ? S.streak.count : 0;
 const TU_MAP = {}; BAI_HOC.forEach(b => b.tu.forEach(w => { if (!TU_MAP[w[0]]) TU_MAP[w[0]] = { w, bai: b.id }; }));
+const HSK_CAP = (typeof HSK === 'object' && HSK) ? HSK : {};
+Object.keys(HSK_CAP).forEach(L => HSK_CAP[L].forEach(w => { if (!TU_MAP[w[0]]) TU_MAP[w[0]] = { w, hsk: +L }; }));
+const capCua = zh => { for (const L of Object.keys(HSK_CAP)) if (HSK_CAP[L].some(w => w[0] === zh)) return +L; return 0; };
+/* 90 ngày học hết HSK 1–3: chia đều từ HSK cho từng ngày */
+const HSK_LO_TRINH = [...(HSK_CAP[1] || []), ...(HSK_CAP[2] || []), ...(HSK_CAP[3] || [])];
+function tuHskNgay(n) { const L = HSK_LO_TRINH.length; return HSK_LO_TRINH.slice(Math.floor((n - 1) * L / TONG_NGAY), Math.floor(n * L / TONG_NGAY)); }
 
 /* ---------- Ảnh cổ phong theo chương ---------- */
 const CANH_ANH = ['ho-sen', 'truc-xanh', 'thu-truong-thanh', 'trang-giang-nam'];
@@ -47,17 +53,26 @@ function tranh(anh, cls = '') {
   return `<picture class="${cls}"><source media="(min-width:700px)" srcset="img/${anh}-ngang.webp"><img src="img/${anh}-doc.webp" alt="" loading="lazy"></picture>`;
 }
 const tranhNgang = (anh, cls = '') => `<img class="${cls}" src="img/${anh}-ngang.webp" alt="" loading="lazy">`;
+function biaMuc(key, tieuDe, zh, phu = '') {
+  return `<div class="bai-bia muc">${tranhNgang(ANH_MUC[key] || CANH_ANH[0])}<div class="bb-chu"><div class="bb-zh">${zh}</div><h1>${tieuDe}</h1>${phu ? `<span class="muted">${phu}</span>` : ''}</div></div>`;
+}
+function datNen(anh) {
+  const el = document.getElementById('nen'); if (!el) return;
+  if (!anh) { el.style.backgroundImage = ''; el.classList.remove('co'); return; }
+  el.style.setProperty('--nen-doc', `url("img/${anh}-doc.webp")`); el.style.setProperty('--nen-ngang', `url("img/${anh}-ngang.webp")`); el.classList.add('co');
+}
 const loiChao = () => esc(S.ten || 'Chào anh!');
 
-function themThe(bai) { bai.tu.forEach(w => { if (!S.cards[w[0]]) S.cards[w[0]] = { b: 0, due: homNay() }; }); }
+function themTu(ds) { ds.forEach(w => { if (!S.cards[w[0]]) S.cards[w[0]] = { b: 0, due: homNay() }; }); }
+function themThe(bai) { themTu(bai.tu); }
 function hoanThanhNgay(n) {
   if (S.days[n]) return;
   S.days[n] = homNay();
   const t = homNay();
   if (S.streak.last !== t) { S.streak.count = (S.streak.last === congNgay(-1)) ? S.streak.count + 1 : 1; S.streak.last = t; }
-  themThe(ngayInfo(n).bai);
+  themThe(ngayInfo(n).bai); themTu(tuHskNgay(n));
   save(); capNhatStreak();
-  toast(n === TONG_NGAY ? 'Hoàn thành cả lộ trình 60 ngày! 太棒了！🎉' : `Xong ngày ${n}! 加油！💪`);
+  toast(n === TONG_NGAY ? `Hoàn thành cả lộ trình ${TONG_NGAY} ngày! 太棒了！🎉` : `Xong ngày ${n}! 加油！💪`);
 }
 function capNhatStreak() { $('#streak').textContent = '🔥 ' + streakHienTai(); }
 
@@ -191,7 +206,10 @@ function route() {
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   document.querySelectorAll('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === (['bai', 'pinyin'].includes(p) ? '' : (p || ''))));
+  const baiR = p === 'bai' ? BAI_HOC.find(x => x.id === +a) : null;
+  datNen(baiR ? anhBai(baiR) : p === 'hsk' ? ANH_MUC['hsk' + (+a || 1)] : (p && ANH_MUC[p]) || '');
   if (p === 'bai') viewBai(+a || 1, b || 'tu');
+  else if (p === 'hsk') viewHSK(a, b);
   else if (p === 'the') viewThe();
   else if (p === 'choi') viewChoi(a);
   else if (p === 'ai') viewAI();
@@ -216,12 +234,13 @@ function viewHome() {
       <div class="ngay">${hocHomNay ? 'Học thêm nếu còn sức' : 'Bài hôm nay'} · Ngày ${n}/${TONG_NGAY}</div>
       <h2 style="margin:4px 0"><span class="zh" style="color:var(--do)">${esc(bai.tenZh)}</span> ${esc(bai.ten)}</h2>
       <div class="muted">Phần: <b>${phan.ten}</b> — ${phan.viec}</div>
+      <a class="hsk-ngay" href="#/hsk/ngay/${n}">📚 Từ HSK hôm nay: <b>${tuHskNgay(n).length} từ</b> <span class="zh">${tuHskNgay(n).slice(0, 4).map(w => esc(w[0])).join('、')}…</span> ›</a>
       <div class="row-btn" style="margin-top:12px">
         <a class="btn" href="#/bai/${bai.id}/${phan.ma}">▶ Bắt đầu học</a>
         ${dueCount ? `<a class="btn vien" href="#/the">🃏 Ôn ${dueCount} thẻ</a>` : ''}
       </div></div>`;
   } else {
-    today = `<div class="card today"><h2>🎉 Đã xong lộ trình 60 ngày!</h2><p class="muted">Tiếp tục ôn thẻ từ, chơi trò chơi và luyện hội thoại với trợ lý AI mỗi ngày để giữ phản xạ.</p><a class="btn" href="#/ai">💬 Luyện với AI</a></div>`;
+    today = `<div class="card today"><h2>🎉 Đã xong lộ trình ${TONG_NGAY} ngày!</h2><p class="muted">Tiếp tục ôn thẻ từ, chơi trò chơi và luyện hội thoại với trợ lý AI mỗi ngày để giữ phản xạ.</p><a class="btn" href="#/ai">💬 Luyện với AI</a></div>`;
   }
   const chuong = CHUONG.map(c => {
     const ds = BAI_HOC.filter(b => b.chuong === c.id).map(b => {
@@ -240,7 +259,7 @@ function viewHome() {
       <div class="bia-chu">
         <div class="chao">${loiChao()} <span class="zh">加油！</span></div>
         <div class="bia-zh">每天说中文</div>
-        <h2>Lộ trình nói tiếng Trung 60 ngày</h2>
+        <h2>Lộ trình ${TONG_NGAY} ngày · <span style="white-space:nowrap">HSK 1–3</span></h2>
         <div class="muted">Mỗi ngày 15–20 phút · giao tiếp, công việc, du lịch, HSK</div>
         <div class="progress"><i style="width:${pt}%"></i></div>
         <div class="muted">Đã học <b>${xong}/${TONG_NGAY}</b> ngày · chuỗi <b>${streakHienTai()}</b> ngày liên tiếp</div>
@@ -248,9 +267,10 @@ function viewHome() {
       <span class="bia-canh">${esc(chuongCua(baiHT).canh)}</span>
     </section>
     ${today}
+    <a class="bai" href="#/hsk" style="border-color:var(--vang)"><span class="zhbig">词汇</span><span class="ten">Kho từ HSK 1–5<small>${Object.values(HSK_CAP).reduce((a, v) => a + v.length, 0)} từ · lộ trình học HSK 1–3, HSK 4–5 mở rộng</small></span><span>›</span></a>
     <a class="bai" href="#/pinyin" style="border-color:var(--vang)"><span class="zhbig">拼音</span><span class="ten">Ôn pinyin & 4 thanh điệu<small>Nên xem trước khi bắt đầu – có so sánh với dấu tiếng Việt</small></span><span>›</span></a>
     ${chuong}
-    <p class="muted" style="text-align:center;margin-top:20px">Mỗi bài có 3 ngày: ● Từ vựng ● Mẫu câu ● Hội thoại</p>`;
+    <p class="muted" style="text-align:center;margin-top:20px">Mỗi bài có 3 ngày: ● Từ vựng ● Mẫu câu ● Hội thoại · mỗi ngày thêm 7–8 từ HSK</p>`;
 }
 
 /* =====================================================================
@@ -339,7 +359,7 @@ const KHOANG = [0, 1, 2, 4, 7, 15]; // số ngày chờ ôn lại theo mức nh�
 function viewThe() {
   const all = Object.entries(S.cards).filter(([k]) => TU_MAP[k]);
   if (!all.length) {
-    app.innerHTML = `<h1 class="page">🃏 Thẻ từ</h1><div class="card"><p>Chưa có thẻ nào. Thẻ từ được thêm tự động mỗi khi anh hoàn thành một ngày học.</p>
+    app.innerHTML = biaMuc('the', 'Thẻ từ', '词卡', 'Ôn đúng lúc sắp quên') + `<div class="card"><p>Chưa có thẻ nào. Thẻ từ được thêm tự động mỗi khi anh hoàn thành một ngày học.</p>
       <button class="btn" id="them1">Thêm ngay các từ của Bài 1</button></div>`;
     $('#them1').onclick = () => { themThe(BAI_HOC[0]); save(); viewThe(); };
     return;
@@ -350,14 +370,14 @@ function viewThe() {
   const thongKe = `<div class="stats"><div><b>${all.length}</b><span>Tổng số thẻ</span></div><div><b>${due.length}</b><span>Cần ôn hôm nay</span></div><div><b>${thuoc}</b><span>Đã thuộc</span></div></div>`;
   const ve = () => {
     if (!hang.length) {
-      app.innerHTML = `<h1 class="page">🃏 Thẻ từ</h1>${thongKe}<div class="card end"><div style="font-size:46px">🏮</div><h2>${xong ? 'Ôn xong rồi!' : 'Hôm nay không có thẻ cần ôn'}</h2>
+      app.innerHTML = biaMuc('the', 'Thẻ từ', '词卡', 'Ôn đúng lúc sắp quên') + `${thongKe}<div class="card end"><div style="font-size:46px">🏮</div><h2>${xong ? 'Ôn xong rồi!' : 'Hôm nay không có thẻ cần ôn'}</h2>
         <p class="muted">${xong ? `Anh đã ôn ${xong} thẻ. ` : ''}Thẻ sẽ tự quay lại đúng lúc sắp quên.</p>
         <div class="row-btn" style="justify-content:center"><button class="btn vien" id="onThem">Ôn thêm 10 thẻ ngẫu nhiên</button><a class="btn" href="#/choi">🎲 Chơi trò chơi</a></div></div>`;
       $('#onThem').onclick = () => { hang = pick(all.map(([k]) => k), 10); ve(); };
       return;
     }
     const k = hang[0], [zh, py, vi] = TU_MAP[k].w;
-    app.innerHTML = `<h1 class="page">🃏 Thẻ từ <span class="muted" style="font-weight:400">còn ${hang.length} thẻ</span></h1>${thongKe}
+    app.innerHTML = biaMuc('the', 'Thẻ từ', '词卡', `Còn ${hang.length} thẻ cần ôn`) + `${thongKe}
       <div class="flash"><div class="face" id="mat">
         <div class="zh">${esc(zh)}</div>
         ${daLat ? `<div class="py">${esc(py)}</div><div class="vi">${esc(vi)}</div><div class="muted" style="margin-top:6px">Bài ${TU_MAP[k].bai}</div>` : `<div class="muted" style="margin-top:10px">Đọc thử, đoán nghĩa rồi bấm «Lật thẻ»</div>`}
@@ -392,6 +412,9 @@ function poolTuBai(ds) {
   ds.forEach(b => { b.tu.forEach(w => p.push({ zh: w[0], py: w[1], vi: w[2], loai: 'tu' })); b.cau.forEach(c => p.push({ zh: c[0], py: c[1], vi: c[2], loai: 'cau' })); });
   return p;
 }
+const tenPhamVi = () => phamVi.startsWith('hsk') ? 'Từ vựng HSK ' + phamVi.slice(3) : phamVi === 'all' ? 'Tất cả bài học' : phamVi.startsWith('b') ? 'Bài ' + phamVi.slice(1) : 'Các bài đã học';
+function poolHSK(L) { return (HSK_CAP[L] || []).map(w => ({ zh: w[0], py: w[1], vi: w[2], loai: 'tu' })); }
+function poolTheoPhamVi() { return phamVi.startsWith('hsk') ? poolHSK(+phamVi.slice(3)) : poolTuBai(baiTheoPhamVi()); }
 function baiTheoPhamVi() {
   if (phamVi === 'all') return BAI_HOC;
   if (phamVi.startsWith('b')) return BAI_HOC.filter(b => b.id === +phamVi.slice(1));
@@ -401,18 +424,18 @@ function baiTheoPhamVi() {
 function viewChoi(ma) {
   const g = TRO_CHOI.find(t => t.ma === ma);
   if (!g) {
-    const opts = `<option value="hoc">Các bài đã học</option><option value="all">Tất cả 20 bài</option>` + BAI_HOC.map(b => `<option value="b${b.id}">Bài ${b.id}. ${esc(b.ten)}</option>`).join('');
-    app.innerHTML = `<h1 class="page">🎲 Trò chơi ôn tập</h1>
+    const opts = `<option value="hoc">Các bài đã học</option><option value="all">Tất cả ${BAI_HOC.length} bài</option>` + Object.keys(HSK_CAP).map(L => `<option value="hsk${L}">Từ vựng HSK ${L} (${HSK_CAP[L].length} từ)</option>`).join('') + BAI_HOC.map(b => `<option value="b${b.id}">Bài ${b.id}. ${esc(b.ten)}</option>`).join('');
+    app.innerHTML = biaMuc('choi', 'Trò chơi ôn tập', '游戏', 'Vừa chơi vừa nhớ từ') + `
       <label class="lb" for="pv">Lấy từ và câu trong:</label><select id="pv">${opts}</select>
       <p class="muted" id="pvInfo"></p>
       <div class="games">${TRO_CHOI.map(t => `<a class="game-tile" href="#/choi/${t.ma}"><span class="ic">${t.ic}</span><b>${t.ten}</b><small>${t.mo}</small>${S.best[t.ma] != null ? `<span class="best">Kỷ lục: ${S.best[t.ma]}</span>` : ''}</a>`).join('')}</div>`;
     const pv = $('#pv'); pv.value = phamVi;
-    const info = () => { const p = poolTuBai(baiTheoPhamVi()); $('#pvInfo').textContent = `${p.length} từ và câu sẽ xuất hiện trong trò chơi.`; };
+    const info = () => { const p = poolTheoPhamVi(); $('#pvInfo').textContent = `${p.length} từ và câu sẽ xuất hiện trong trò chơi.`; };
     pv.onchange = () => { phamVi = pv.value; info(); }; info();
     return;
   }
-  app.innerHTML = `<a class="back" href="#/choi">‹ Trò chơi</a><h1 class="page">${g.ic} ${g.ten}</h1><div id="game"></div>`;
-  const pool = poolTuBai(baiTheoPhamVi()), box = $('#game'), lai = () => viewChoi(ma);
+  app.innerHTML = `<a class="back" href="#/choi">‹ Trò chơi</a>` + biaMuc('choi', g.ic + ' ' + g.ten, '游戏', tenPhamVi()) + `<div id="game"></div>`;
+  const pool = poolTheoPhamVi(), box = $('#game'), lai = () => viewChoi(ma);
   if (ma === 'ghep') choiGhep(box, pool, lai);
   else if (ma === 'xep') choiXep(box, pool, lai);
   else choiTracNghiem(box, pool, { kieu: ma, soCau: 10, tenBest: ma, sauKhi: lai });
@@ -654,7 +677,7 @@ function docRoi(text, xong) {
 let dangGui = false, dangNghe = false;
 function viewAI() {
   if (!S.key) {
-    app.innerHTML = `<h1 class="page">💬 Trợ lý 小林</h1>
+    app.innerHTML = biaMuc('ai', 'Trợ lý 小林', '小林', 'Bạn luyện nói tiếng Trung') + `
       <div class="card steps-guide"><p>小林 (Tiểu Lâm) là trợ lý ảo dùng Gemini của Google: đóng vai người bán hàng, lễ tân, đối tác… để anh luyện nói, và trả lời mọi câu hỏi về tiếng Trung. Cần một <b>khóa Gemini miễn phí</b>, chỉ dán một lần:</p>
       <ol><li>Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>, đăng nhập bằng tài khoản Gmail.</li>
       <li>Bấm <b>Create API key</b> (Tạo khóa API), chọn dự án bất kỳ.</li><li>Bấm biểu tượng sao chép để chép khóa (dãy chữ bắt đầu bằng <b>AIza…</b>).</li><li>Dán vào ô dưới đây rồi bấm Lưu.</li></ol>
@@ -667,7 +690,7 @@ function viewAI() {
   const hd = S.aiMode === 'hoidap';
   const c = canhHienTai();
   const ls = () => hd ? S.chatHD : S.chat;
-  app.innerHTML = `<h1 class="page">💬 Trợ lý 小林</h1>
+  app.innerHTML = biaMuc('ai', 'Trợ lý 小林', '小林', 'Bạn luyện nói tiếng Trung') + `
     <div class="seg"><button class="${hd ? '' : 'on'}" data-mode="vai">🎭 Đóng vai luyện nói</button><button class="${hd ? 'on' : ''}" data-mode="hoidap">❓ Hỏi đáp</button></div>
     ${hd ? `<p class="muted" style="margin:8px 0 0">Hỏi bằng tiếng Việt: «Nói "tôi bị lạc đường" thế nào?», «了 dùng khi nào?», «Cách từ chối lịch sự»… Bấm 🎤 để nói tiếng Việt.</p>`
       : `<div class="chips" style="margin-top:10px">${CANH.map(x => `<button class="chip ${x.ma === c.ma ? 'on' : ''}" data-canh="${x.ma}">${x.ten}</button>`).join('')}</div>
@@ -745,6 +768,56 @@ function viewAI() {
 }
 
 /* =====================================================================
+   KHO TỪ HSK 1–5
+   ===================================================================== */
+function dongTu(w, n) {
+  const da = S.cards[w[0]];
+  return `<div class="item-wrap" data-wrap><div class="item tu-hsk">
+    <button class="say" data-say="${esc(w[0])}" aria-label="Nghe">🔊</button>
+    <div class="txt"><div class="zh">${esc(w[0])}</div>${S.showPy ? `<div class="py">${esc(w[1])}</div>` : ''}<div class="vi">${esc(w[2])}</div></div>
+    ${n ? `<span class="so-tt">${n}</span>` : ''}${da ? `<span class="da-the" title="Đã có trong Thẻ từ">${da.b >= 3 ? '⭐' : '🃏'}</span>` : ''}
+    <button class="mic" data-mic="${esc(w[0])}" aria-label="Luyện nói">🎤</button>
+  </div><div class="kq" hidden></div></div>`;
+}
+function viewHSK(a, b) {
+  if (a === 'ngay') {
+    const n = Math.min(Math.max(+b || 1, 1), TONG_NGAY), ds = tuHskNgay(n), L = capCua(ds[0]?.[0]);
+    app.innerHTML = `<a class="back" href="#/">‹ Lộ trình</a>` + biaMuc('hsk' + (L || 1), `Từ HSK ngày ${n}`, 'HSK ' + (L || ''), `${ds.length} từ mới`) + `
+      <div class="row-btn" style="margin-bottom:10px"><button class="btn vang nho" id="docHet">🔊 Nghe tất cả</button><a class="btn vien nho" href="#/hsk/ngay/${Math.max(1, n - 1)}">‹ Ngày ${Math.max(1, n - 1)}</a><a class="btn vien nho" href="#/hsk/ngay/${Math.min(TONG_NGAY, n + 1)}">Ngày ${Math.min(TONG_NGAY, n + 1)} ›</a></div>
+      ${ds.map(w => dongTu(w)).join('')}
+      <div class="row-btn" style="margin:12px 0"><button class="btn" id="themNgay">🃏 Thêm ${ds.length} từ vào Thẻ từ</button><button class="btn vien" id="onNgay">✏️ Kiểm tra nhanh</button></div>
+      <div id="quiz"></div>
+      <p class="muted">Các từ này cũng tự vào Thẻ từ khi anh bấm «Xong ngày ${n}» trong bài học.</p>`;
+    $('#docHet').onclick = () => { speechSynthesis.cancel(); ds.forEach(w => speechSynthesis.speak(taoLoi(w[0]))); };
+    $('#themNgay').onclick = () => { themTu(ds); save(); toast('Đã thêm vào Thẻ từ'); viewHSK('ngay', n); };
+    $('#onNgay').onclick = () => {
+      const pool = ds.map(w => ({ zh: w[0], py: w[1], vi: w[2], loai: 'tu' }));
+      const them = poolHSK(L || 1).filter(p => !ds.some(w => w[0] === p.zh));
+      choiTracNghiem($('#quiz'), pool.length >= 4 ? pool : pool.concat(pick(them, 4)), { soCau: ds.length, kieu: 'tron', tenBest: 'hskngay', sauKhi: () => viewHSK('ngay', n) });
+      $('#quiz').scrollIntoView({ behavior: 'smooth' });
+    };
+    return;
+  }
+  const L = Math.min(Math.max(+a || 1, 1), 5), ds = HSK_CAP[L] || [];
+  const daCo = ds.filter(w => S.cards[w[0]]).length, thuoc = ds.filter(w => (S.cards[w[0]] || {}).b >= 3).length;
+  const moTa = L <= 3 ? 'trong lộ trình' : 'mở rộng';
+  app.innerHTML = biaMuc('hsk' + L, `Từ vựng HSK ${L}`, 'HSK ' + L, `${ds.length} từ · ${moTa}`) + `
+    <div class="seg cap">${Object.keys(HSK_CAP).map(k => `<a href="#/hsk/${k}" class="${+k === L ? 'on' : ''}">HSK ${k}</a>`).join('')}</div>
+    <div class="stats" style="margin-top:10px"><div><b>${ds.length}</b><span>Số từ</span></div><div><b>${daCo}</b><span>Đã vào thẻ</span></div><div><b>${thuoc}</b><span>Đã thuộc</span></div></div>
+    <div class="row-btn" style="margin-bottom:10px"><button class="btn nho" id="themCap">🃏 Thêm cả HSK ${L} vào Thẻ từ</button><button class="btn vien nho" id="choiCap">🎲 Chơi trò chơi HSK ${L}</button></div>
+    <input type="text" id="tim" placeholder="Tìm chữ Hán, pinyin hoặc nghĩa…" autocomplete="off">
+    <div id="dsTu" style="margin-top:10px"></div><div class="row-btn" style="justify-content:center"><button class="btn vien nho" id="them" hidden>Xem thêm</button></div>`;
+  let loc = ds, hien = 40;
+  const boDau = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+  const ve = () => { $('#dsTu').innerHTML = loc.slice(0, hien).map(w => dongTu(w, ds.indexOf(w) + 1)).join('') || '<p class="muted">Không tìm thấy từ nào.</p>'; $('#them').hidden = hien >= loc.length; };
+  $('#tim').oninput = e => { const q = boDau(e.target.value.trim()); loc = q ? ds.filter(w => boDau(w.join(' ')).includes(q)) : ds; hien = 40; ve(); };
+  $('#them').onclick = () => { hien += 60; ve(); };
+  $('#themCap').onclick = () => { themTu(ds); save(); toast(`Đã thêm ${ds.length} từ HSK ${L} vào Thẻ từ`); viewHSK(L); };
+  $('#choiCap').onclick = () => { phamVi = 'hsk' + L; location.hash = '#/choi'; };
+  ve();
+}
+
+/* =====================================================================
    PINYIN & THANH ĐIỆU
    ===================================================================== */
 function viewPinyin() {
@@ -762,7 +835,7 @@ function viewPinyin() {
     ['ü (u có hai chấm)', 'Tròn môi như «u» nhưng lưỡi đọc «i» (≈ «uy» khép)', '女 nǚ · 去 qù'],
     ['b / p, d / t, g / k', 'p, t, k là âm bật hơi mạnh (đặt tờ giấy trước miệng sẽ bay)', '爸 bà · 怕 pà · 大 dà · 他 tā']
   ];
-  app.innerHTML = `<a class="back" href="#/">‹ Lộ trình</a><h1 class="page"><span class="zh">拼音</span> Pinyin & thanh điệu</h1>
+  app.innerHTML = `<a class="back" href="#/">‹ Lộ trình</a>` + biaMuc('pinyin', 'Pinyin & thanh điệu', '拼音') + `
     <div class="card"><h3>4 thanh điệu</h3><p class="muted">Cùng âm «ma» nhưng 4 thanh khác nhau là 4 nghĩa khác nhau. Bấm để nghe, rồi bấm 🎤 nói thử.</p>
     <div class="tones">${tones.map(([zh, py, t, m]) => `<div class="tone" data-wrap><div class="zh">${zh}</div><div class="py">${py}</div><b style="font-size:13px">${t}</b><small>${m}</small>
       <div class="row-btn" style="justify-content:center;margin-top:6px"><button class="say" data-say="${zh}">🔊</button><button class="mic" data-mic="${zh}">🎤</button></div><div class="kq" hidden style="margin-top:6px;text-align:left"></div></div>`).join('')}</div>
@@ -782,7 +855,7 @@ function viewPinyin() {
 function viewCaiDat() {
   napGiong();
   const coGiong = giong.length > 0;
-  app.innerHTML = `<h1 class="page">⚙️ Cài đặt</h1>
+  app.innerHTML = biaMuc('caidat', 'Cài đặt', '设置') + `
     <div class="card">
       <label class="lb" for="rate">Tốc độ đọc: <span id="rv">${S.rate}</span></label>
       <input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${S.rate}" style="width:100%;accent-color:var(--do)">

@@ -1,6 +1,6 @@
 # App "Tiếng Trung giao tiếp – 每天说中文"
 
-App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 60 ngày (20 bài × 3 ngày), nghe phát âm, luyện nói có chấm điểm, thẻ từ, 5 trò chơi ôn tập, trợ lý AI Gemini đóng vai để luyện hội thoại.
+App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 90 ngày (30 bài × 3 ngày, kèm 660 từ HSK 1–3 chia đều mỗi ngày), kho từ HSK 1–5 (1.320 từ), nghe phát âm, luyện nói có chấm điểm, thẻ từ, 5 trò chơi ôn tập, trợ lý AI Gemini đóng vai để luyện hội thoại.
 
 ## Các tệp trong thư mục
 | Tệp | Dùng để |
@@ -8,7 +8,8 @@ App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 60 n
 | index.html | Trang chính của app |
 | style.css | Màu sắc, giao diện (đỏ – vàng) |
 | app.js | Phần chạy app (không cần sửa) |
-| data.js | **Nội dung 20 bài học** – sửa / thêm bài ở đây |
+| data.js | **Nội dung 30 bài học**, chương, hình nền từng mục (ANH_MUC) – sửa / thêm bài ở đây |
+| hsk.js | **Kho từ HSK 1–5** – thêm từ vào đúng cấp |
 | img/ | 4 hình nền cổ phong (mỗi cảnh 2 bản: `-doc` cho điện thoại, `-ngang` cho máy tính) |
 | manifest.json, icon-192.png, icon-512.png, icon.svg | Biểu tượng khi thêm app ra màn hình chính |
 
@@ -47,6 +48,7 @@ App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 60 n
 - Luyện nói và AI cần có mạng Internet.
 
 ## 6. Đổi ảnh / lời chào
-- Hình nền theo chương: Chương 1 Hồ sen · Chương 2 Trúc xanh · Chương 3 Thu Trường Thành · Chương 4 Trăng Giang Nam · Chương 5 xoay vòng cả 4 cảnh.
+- Hình nền các mục (Thẻ từ, Trò chơi, 小林, Cài đặt, Pinyin, HSK 1–5): sửa bảng `ANH_MUC` trong `data.js`.
+- Hình nền theo chương: Chương 1 Hồ sen · Chương 2 Trúc xanh · Chương 3 Thu Trường Thành · Chương 4 Trăng Giang Nam · Chương 5–7 xoay vòng cả 4 cảnh. Trong bài học, ảnh của chương hiện mờ phía sau.
 - Muốn thay ảnh: giữ đúng tên tệp (vd. `ho-sen-doc.webp`, `ho-sen-ngang.webp`) rồi tải đè lên trong thư mục `img` trên GitHub.
 - Lời chào «Chào chồng yêu!» sửa được trong app: *Cài đặt → Lời chào ở trang chủ*.

@@ -7,7 +7,7 @@
    3. Sửa id (số tiếp theo), chuong (số chương), ten, tenZh, hsk, meo
    4. Mỗi từ / mẫu câu viết:  ["chữ Hán", "pinyin", "nghĩa tiếng Việt"],
       Mỗi lời hội thoại:      ["Người nói", "chữ Hán", "pinyin", "nghĩa"],
-   Lộ trình tự tính: mỗi bài = 3 ngày học.
+   Lộ trình tự tính: mỗi bài = 3 ngày học (30 bài = 90 ngày).
    ===================================================================== */
 
 const CHUONG = [
@@ -17,8 +17,21 @@ const CHUONG = [
   { id: 2, ten: "Đời sống hằng ngày", zh: "日常生活", anh: "truc-xanh", canh: "Trúc xanh" },
   { id: 3, ten: "Du lịch Trung Quốc", zh: "去中国旅游", anh: "thu-truong-thanh", canh: "Thu Trường Thành" },
   { id: 4, ten: "Tiếng Trung công việc", zh: "工作汉语", anh: "trang-giang-nam", canh: "Trăng Giang Nam" },
-  { id: 5, ten: "Mở rộng – ôn HSK", zh: "HSK 复习", anh: "", canh: "Bốn mùa" }
+  { id: 5, ten: "Mở rộng – ôn HSK", zh: "HSK 复习", anh: "", canh: "Bốn mùa" },
+  { id: 6, ten: "Cuộc sống ở Trung Quốc", zh: "在中国生活", anh: "", canh: "Bốn mùa" },
+  { id: 7, ten: "Kể chuyện, bày tỏ ý kiến", zh: "说说看法", anh: "", canh: "Bốn mùa" }
 ];
+
+/* HÌNH NỀN CHO TỪNG MỤC – muốn đổi ảnh: chép ảnh mới vào thư mục img (2 bản: ten-doc.webp, ten-ngang.webp)
+   rồi sửa tên cảnh ở đây. */
+const ANH_MUC = {
+  the: "truc-xanh",          // Thẻ từ
+  choi: "thu-truong-thanh",  // Trò chơi
+  ai: "trang-giang-nam",     // Trợ lý 小林
+  caidat: "ho-sen",          // Cài đặt
+  pinyin: "truc-xanh",       // Pinyin
+  hsk1: "ho-sen", hsk2: "truc-xanh", hsk3: "thu-truong-thanh", hsk4: "trang-giang-nam", hsk5: "ho-sen"
+};
 
 const BAI_HOC = [
   /* ---------------- CHƯƠNG 1 ---------------- */
@@ -635,5 +648,248 @@ const BAI_HOC = [
       ["A", "我们一起去吧！", "Wǒmen yìqǐ qù ba!", "Mình cùng đi nhé!"]
     ],
     meo: "在 + động từ = đang làm gì: 我在学习 (tôi đang học). 吧 cuối câu là lời rủ rê, đề nghị: 我们走吧 (mình đi thôi)."
+  },
+  /* ---------------- CHƯƠNG 6 – Cuộc sống ở Trung Quốc (HSK 3) ---------------- */
+  {
+    id: 21, chuong: 6, ten: "Khám bệnh, mua thuốc", tenZh: "看病", hsk: "HSK 3",
+    tu: [
+      ["舒服", "shūfu", "dễ chịu, khỏe"], ["疼", "téng", "đau"], ["感冒", "gǎnmào", "cảm cúm"], ["发烧", "fāshāo", "sốt"],
+      ["药", "yào", "thuốc"], ["药店", "yàodiàn", "hiệu thuốc"], ["休息", "xiūxi", "nghỉ ngơi"], ["检查", "jiǎnchá", "kiểm tra, khám"]
+    ],
+    cau: [
+      ["你哪儿不舒服？", "Nǐ nǎr bù shūfu?", "Anh khó chịu ở đâu?"],
+      ["我头疼，有点儿发烧。", "Wǒ tóu téng, yǒudiǎnr fāshāo.", "Tôi đau đầu, hơi sốt."],
+      ["我感冒了。", "Wǒ gǎnmào le.", "Tôi bị cảm rồi."],
+      ["附近有药店吗？", "Fùjìn yǒu yàodiàn ma?", "Gần đây có hiệu thuốc không?"],
+      ["这个药一天吃几次？", "Zhège yào yì tiān chī jǐ cì?", "Thuốc này một ngày uống mấy lần?"],
+      ["你应该多喝水，多休息。", "Nǐ yīnggāi duō hē shuǐ, duō xiūxi.", "Anh nên uống nhiều nước, nghỉ ngơi nhiều."]
+    ],
+    hoiThoai: [
+      ["Bác sĩ", "你哪儿不舒服？", "Nǐ nǎr bù shūfu?", "Anh khó chịu ở đâu?"],
+      ["Bệnh nhân", "我头疼，有点儿发烧。", "Wǒ tóu téng, yǒudiǎnr fāshāo.", "Tôi đau đầu, hơi sốt."],
+      ["Bác sĩ", "什么时候开始的？", "Shénme shíhou kāishǐ de?", "Bắt đầu từ khi nào?"],
+      ["Bệnh nhân", "昨天晚上。", "Zuótiān wǎnshang.", "Tối hôm qua."],
+      ["Bác sĩ", "你感冒了。这个药一天吃三次。", "Nǐ gǎnmào le. Zhège yào yì tiān chī sān cì.", "Anh bị cảm rồi. Thuốc này một ngày uống ba lần."],
+      ["Bệnh nhân", "好的，谢谢医生。", "Hǎo de, xièxie yīshēng.", "Vâng, cảm ơn bác sĩ."]
+    ],
+    meo: "Tiếng Trung nói «ăn thuốc»: 吃药 (chī yào). 一天吃三次 = một ngày uống ba lần. Ốm nặng, cấp cứu ở Trung Quốc gọi 120."
+  },
+  {
+    id: 22, chuong: 6, ten: "Thuê nhà, sửa đồ", tenZh: "租房", hsk: "HSK 3",
+    tu: [
+      ["租", "zū", "thuê"], ["房子", "fángzi", "nhà, căn hộ"], ["房东", "fángdōng", "chủ nhà"], ["押金", "yājīn", "tiền đặt cọc"],
+      ["套", "tào", "căn (lượng từ căn hộ)"], ["坏", "huài", "hỏng"], ["修", "xiū", "sửa"], ["厨房", "chúfáng", "nhà bếp"]
+    ],
+    cau: [
+      ["我想租一套房子。", "Wǒ xiǎng zū yí tào fángzi.", "Tôi muốn thuê một căn hộ."],
+      ["一个月多少钱？", "Yí ge yuè duōshao qián?", "Một tháng bao nhiêu tiền?"],
+      ["押金要多少？", "Yājīn yào duōshao?", "Tiền cọc bao nhiêu?"],
+      ["可以先看看房子吗？", "Kěyǐ xiān kànkan fángzi ma?", "Có thể xem nhà trước không?"],
+      ["热水器坏了。", "Rèshuǐqì huài le.", "Bình nóng lạnh hỏng rồi."],
+      ["什么时候能来修？", "Shénme shíhou néng lái xiū?", "Khi nào có thể đến sửa?"]
+    ],
+    hoiThoai: [
+      ["Khách", "你好，我想租一套房子。", "Nǐ hǎo, wǒ xiǎng zū yí tào fángzi.", "Chào anh, tôi muốn thuê một căn hộ."],
+      ["Chủ nhà", "你想租多大的？", "Nǐ xiǎng zū duō dà de?", "Anh muốn thuê căn rộng cỡ nào?"],
+      ["Khách", "一室一厅就可以。", "Yí shì yì tīng jiù kěyǐ.", "Một phòng ngủ một phòng khách là được."],
+      ["Chủ nhà", "这套一个月三千块，押金一个月。", "Zhè tào yí ge yuè sānqiān kuài, yājīn yí ge yuè.", "Căn này ba nghìn tệ một tháng, cọc một tháng."],
+      ["Khách", "可以先看看房子吗？", "Kěyǐ xiān kànkan fángzi ma?", "Cho tôi xem nhà trước được không?"],
+      ["Chủ nhà", "当然可以，我们现在去吧。", "Dāngrán kěyǐ, wǒmen xiànzài qù ba.", "Tất nhiên rồi, mình đi bây giờ nhé."]
+    ],
+    meo: "一室一厅 = một phòng ngủ, một phòng khách. Lượng từ cho căn hộ là 套 (tào). Khi đồ hỏng chỉ cần mẫu: tên đồ + 坏了."
+  },
+  {
+    id: 23, chuong: 6, ten: "Ngân hàng, đổi tiền", tenZh: "在银行", hsk: "HSK 3",
+    tu: [
+      ["银行", "yínháng", "ngân hàng"], ["换钱", "huàn qián", "đổi tiền"], ["人民币", "rénmínbì", "nhân dân tệ"], ["美元", "Měiyuán", "đô la Mỹ"],
+      ["越南盾", "Yuènán dùn", "đồng Việt Nam"], ["汇率", "huìlǜ", "tỉ giá"], ["现金", "xiànjīn", "tiền mặt"], ["取钱", "qǔ qián", "rút tiền"]
+    ],
+    cau: [
+      ["我想换钱。", "Wǒ xiǎng huàn qián.", "Tôi muốn đổi tiền."],
+      ["今天的汇率是多少？", "Jīntiān de huìlǜ shì duōshao?", "Tỉ giá hôm nay là bao nhiêu?"],
+      ["我想把美元换成人民币。", "Wǒ xiǎng bǎ Měiyuán huànchéng rénmínbì.", "Tôi muốn đổi đô la Mỹ sang nhân dân tệ."],
+      ["这儿可以取钱吗？", "Zhèr kěyǐ qǔ qián ma?", "Ở đây rút tiền được không?"],
+      ["请在这儿签字。", "Qǐng zài zhèr qiānzì.", "Xin ký vào đây."],
+      ["我要现金。", "Wǒ yào xiànjīn.", "Tôi lấy tiền mặt."]
+    ],
+    hoiThoai: [
+      ["Nhân viên", "您好，您办什么业务？", "Nín hǎo, nín bàn shénme yèwù?", "Chào anh, anh cần làm giao dịch gì?"],
+      ["Khách", "我想把美元换成人民币。", "Wǒ xiǎng bǎ Měiyuán huànchéng rénmínbì.", "Tôi muốn đổi đô la Mỹ sang nhân dân tệ."],
+      ["Nhân viên", "换多少？", "Huàn duōshao?", "Đổi bao nhiêu ạ?"],
+      ["Khách", "五百美元。今天的汇率是多少？", "Wǔbǎi Měiyuán. Jīntiān de huìlǜ shì duōshao?", "Năm trăm đô. Tỉ giá hôm nay bao nhiêu?"],
+      ["Nhân viên", "汇率在这儿，您看一下。请给我您的护照。", "Huìlǜ zài zhèr, nín kàn yíxià. Qǐng gěi wǒ nín de hùzhào.", "Tỉ giá ở đây, anh xem nhé. Anh cho tôi hộ chiếu."],
+      ["Khách", "好的，给您。", "Hǎo de, gěi nín.", "Vâng, đây ạ."]
+    ],
+    meo: "Mẫu 把 A 换成 B = đổi A thành B. Đổi tiền ở ngân hàng Trung Quốc cần mang hộ chiếu."
+  },
+  {
+    id: 24, chuong: 6, ten: "Mua quần áo, đổi hàng", tenZh: "买衣服", hsk: "HSK 3",
+    tu: [
+      ["试", "shì", "thử"], ["合适", "héshì", "vừa, hợp"], ["号", "hào", "cỡ, size"], ["颜色", "yánsè", "màu sắc"],
+      ["换", "huàn", "đổi"], ["退", "tuì", "trả lại"], ["衬衫", "chènshān", "áo sơ mi"], ["试衣间", "shìyījiān", "phòng thử đồ"]
+    ],
+    cau: [
+      ["我可以试试吗？", "Wǒ kěyǐ shìshi ma?", "Tôi thử được không?"],
+      ["有大一号的吗？", "Yǒu dà yí hào de ma?", "Có cỡ lớn hơn một số không?"],
+      ["这件太小了，不合适。", "Zhè jiàn tài xiǎo le, bù héshì.", "Cái này nhỏ quá, không vừa."],
+      ["有别的颜色吗？", "Yǒu bié de yánsè ma?", "Có màu khác không?"],
+      ["可以换一件吗？", "Kěyǐ huàn yí jiàn ma?", "Đổi cái khác được không?"],
+      ["这件衣服又好看又便宜。", "Zhè jiàn yīfu yòu hǎokàn yòu piányi.", "Bộ đồ này vừa đẹp vừa rẻ."]
+    ],
+    hoiThoai: [
+      ["Khách", "这件衬衫我可以试试吗？", "Zhè jiàn chènshān wǒ kěyǐ shìshi ma?", "Tôi thử cái áo sơ mi này được không?"],
+      ["Người bán", "可以，试衣间在那儿。", "Kěyǐ, shìyījiān zài nàr.", "Được, phòng thử đồ ở đằng kia."],
+      ["Khách", "太小了，有大一号的吗？", "Tài xiǎo le, yǒu dà yí hào de ma?", "Nhỏ quá, có cỡ lớn hơn không?"],
+      ["Người bán", "有，你试试这件。", "Yǒu, nǐ shìshi zhè jiàn.", "Có, anh thử cái này."],
+      ["Khách", "这件很合适，又好看又便宜。", "Zhè jiàn hěn héshì, yòu hǎokàn yòu piányi.", "Cái này rất vừa, vừa đẹp vừa rẻ."],
+      ["Người bán", "那就买这件吧！", "Nà jiù mǎi zhè jiàn ba!", "Vậy lấy cái này đi!"]
+    ],
+    meo: "又 A 又 B = vừa A vừa B. Lượng từ: 件 cho áo, 条 cho quần, váy; 双 cho giày, tất."
+  },
+  {
+    id: 25, chuong: 6, ten: "Lễ Tết, tặng quà", tenZh: "过节", hsk: "HSK 3",
+    tu: [
+      ["春节", "Chūnjié", "Tết Nguyên đán"], ["中秋节", "Zhōngqiūjié", "Tết Trung thu"], ["礼物", "lǐwù", "quà"], ["送", "sòng", "tặng"],
+      ["祝", "zhù", "chúc"], ["红包", "hóngbāo", "bao lì xì"], ["月饼", "yuèbing", "bánh trung thu"], ["新年", "xīnnián", "năm mới"]
+    ],
+    cau: [
+      ["新年快乐！", "Xīnnián kuàilè!", "Chúc mừng năm mới!"],
+      ["祝你身体健康，万事如意！", "Zhù nǐ shēntǐ jiànkāng, wànshì rúyì!", "Chúc anh mạnh khỏe, vạn sự như ý!"],
+      ["这是送给你的礼物。", "Zhè shì sòng gěi nǐ de lǐwù.", "Đây là quà tặng anh."],
+      ["中秋节我们一起吃月饼吧。", "Zhōngqiūjié wǒmen yìqǐ chī yuèbing ba.", "Trung thu mình cùng ăn bánh trung thu nhé."],
+      ["春节你回家吗？", "Chūnjié nǐ huí jiā ma?", "Tết anh có về nhà không?"],
+      ["祝你生日快乐！", "Zhù nǐ shēngrì kuàilè!", "Chúc mừng sinh nhật!"]
+    ],
+    hoiThoai: [
+      ["A", "春节快乐！这是送给你的礼物。", "Chūnjié kuàilè! Zhè shì sòng gěi nǐ de lǐwù.", "Chúc mừng năm mới! Đây là quà tặng anh."],
+      ["B", "谢谢！你太客气了。", "Xièxie! Nǐ tài kèqi le.", "Cảm ơn! Anh khách sáo quá."],
+      ["A", "春节你回越南吗？", "Chūnjié nǐ huí Yuènán ma?", "Tết anh có về Việt Nam không?"],
+      ["B", "回，我要跟家人一起过年。", "Huí, wǒ yào gēn jiārén yìqǐ guònián.", "Có, tôi sẽ ăn Tết cùng gia đình."],
+      ["A", "祝你和家人身体健康，万事如意！", "Zhù nǐ hé jiārén shēntǐ jiànkāng, wànshì rúyì!", "Chúc anh và gia đình mạnh khỏe, vạn sự như ý!"],
+      ["B", "谢谢，也祝你新年快乐！", "Xièxie, yě zhù nǐ xīnnián kuàilè!", "Cảm ơn, cũng chúc anh năm mới vui vẻ!"]
+    ],
+    meo: "Người Trung Quốc kiêng tặng đồng hồ treo tường (送钟 sòng zhōng đồng âm với 送终 – tiễn người mất) và số 4. Nhận quà bằng hai tay, thường không mở ngay trước mặt người tặng."
+  },
+
+  /* ---------------- CHƯƠNG 7 – Kể chuyện, bày tỏ (HSK 3) ---------------- */
+  {
+    id: 26, chuong: 7, ten: "Kể chuyện đã làm", tenZh: "说说经历", hsk: "HSK 3",
+    tu: [
+      ["过", "guo", "đã từng"], ["以前", "yǐqián", "trước đây"], ["第一次", "dì-yī cì", "lần đầu tiên"], ["去年", "qùnián", "năm ngoái"],
+      ["已经", "yǐjīng", "đã"], ["还没", "hái méi", "vẫn chưa"], ["火锅", "huǒguō", "lẩu"], ["烤鸭", "kǎoyā", "vịt quay"]
+    ],
+    cau: [
+      ["你去过中国吗？", "Nǐ qùguo Zhōngguó ma?", "Anh đã từng đến Trung Quốc chưa?"],
+      ["我去过两次上海。", "Wǒ qùguo liǎng cì Shànghǎi.", "Tôi đã đến Thượng Hải hai lần."],
+      ["我还没去过北京。", "Wǒ hái méi qùguo Běijīng.", "Tôi vẫn chưa đến Bắc Kinh."],
+      ["昨天我们吃了火锅。", "Zuótiān wǒmen chīle huǒguō.", "Hôm qua chúng tôi đã ăn lẩu."],
+      ["我第一次吃北京烤鸭。", "Wǒ dì-yī cì chī Běijīng kǎoyā.", "Lần đầu tiên tôi ăn vịt quay Bắc Kinh."],
+      ["我已经学了三个月汉语了。", "Wǒ yǐjīng xuéle sān ge yuè Hànyǔ le.", "Tôi đã học tiếng Trung được ba tháng rồi."]
+    ],
+    hoiThoai: [
+      ["A", "你去过中国吗？", "Nǐ qùguo Zhōngguó ma?", "Anh đến Trung Quốc bao giờ chưa?"],
+      ["B", "去过，去年我去过广州。", "Qùguo, qùnián wǒ qùguo Guǎngzhōu.", "Rồi, năm ngoái tôi đã đến Quảng Châu."],
+      ["A", "你觉得怎么样？", "Nǐ juéde zěnmeyàng?", "Anh thấy thế nào?"],
+      ["B", "很好玩儿，我吃了很多好吃的。", "Hěn hǎowánr, wǒ chīle hěn duō hǎochī de.", "Rất vui, tôi đã ăn nhiều món ngon."],
+      ["A", "你去过北京吗？", "Nǐ qùguo Běijīng ma?", "Anh đến Bắc Kinh chưa?"],
+      ["B", "还没去过，我打算明年去。", "Hái méi qùguo, wǒ dǎsuan míngnián qù.", "Chưa, tôi định năm sau đi."]
+    ],
+    meo: "过 = đã từng (kể kinh nghiệm); 了 = việc đã xảy ra. Phủ định dùng 没 (没去过, 没吃), không dùng 不."
+  },
+  {
+    id: 27, chuong: 7, ten: "So sánh, lựa chọn", tenZh: "比一比", hsk: "HSK 3",
+    tu: [
+      ["比", "bǐ", "so với, hơn"], ["更", "gèng", "càng, hơn nữa"], ["最", "zuì", "nhất"], ["一样", "yíyàng", "giống nhau"],
+      ["还是", "háishi", "hay là"], ["选", "xuǎn", "chọn"], ["差不多", "chàbuduō", "xấp xỉ, gần như"], ["方便", "fāngbiàn", "tiện lợi"]
+    ],
+    cau: [
+      ["坐高铁比坐飞机便宜。", "Zuò gāotiě bǐ zuò fēijī piányi.", "Đi tàu cao tốc rẻ hơn đi máy bay."],
+      ["今天比昨天更热。", "Jīntiān bǐ zuótiān gèng rè.", "Hôm nay còn nóng hơn hôm qua."],
+      ["这个没有那个好。", "Zhège méiyǒu nàge hǎo.", "Cái này không tốt bằng cái kia."],
+      ["我们俩一样高。", "Wǒmen liǎ yíyàng gāo.", "Hai chúng tôi cao bằng nhau."],
+      ["你喜欢喝茶还是喝咖啡？", "Nǐ xǐhuan hē chá háishi hē kāfēi?", "Anh thích uống trà hay cà phê?"],
+      ["这个最好，我选这个。", "Zhège zuì hǎo, wǒ xuǎn zhège.", "Cái này tốt nhất, tôi chọn cái này."]
+    ],
+    hoiThoai: [
+      ["A", "去上海，坐高铁还是坐飞机？", "Qù Shànghǎi, zuò gāotiě háishi zuò fēijī?", "Đi Thượng Hải, đi tàu cao tốc hay máy bay?"],
+      ["B", "坐飞机比坐高铁快。", "Zuò fēijī bǐ zuò gāotiě kuài.", "Đi máy bay nhanh hơn tàu cao tốc."],
+      ["A", "可是高铁比飞机便宜，也更方便。", "Kěshì gāotiě bǐ fēijī piányi, yě gèng fāngbiàn.", "Nhưng tàu cao tốc rẻ hơn, lại tiện hơn."],
+      ["B", "时间差不多吗？", "Shíjiān chàbuduō ma?", "Thời gian có xấp xỉ không?"],
+      ["A", "差不多，我们坐高铁吧。", "Chàbuduō, wǒmen zuò gāotiě ba.", "Xấp xỉ, mình đi tàu cao tốc nhé."]
+    ],
+    meo: "A 比 B + tính từ (A hơn B). Sau 比 không dùng 很: nói 比他高, không nói 比他很高. 还是 dùng trong câu hỏi lựa chọn; câu kể dùng 或者."
+  },
+  {
+    id: 28, chuong: 7, ten: "Kế hoạch học tập", tenZh: "学习计划", hsk: "HSK 3",
+    tu: [
+      ["计划", "jìhuà", "kế hoạch"], ["复习", "fùxí", "ôn tập"], ["练习", "liànxí", "luyện tập"], ["生词", "shēngcí", "từ mới"],
+      ["句子", "jùzi", "câu"], ["把", "bǎ", "(đưa tân ngữ lên trước động từ)"], ["记住", "jìzhù", "nhớ kỹ"], ["水平", "shuǐpíng", "trình độ"]
+    ],
+    cau: [
+      ["我每天复习二十个生词。", "Wǒ měitiān fùxí èrshí ge shēngcí.", "Mỗi ngày tôi ôn hai mươi từ mới."],
+      ["请把这个句子读一遍。", "Qǐng bǎ zhège jùzi dú yí biàn.", "Xin đọc câu này một lượt."],
+      ["我把作业做完了。", "Wǒ bǎ zuòyè zuòwán le.", "Tôi làm xong bài tập rồi."],
+      ["你有什么学习计划？", "Nǐ yǒu shénme xuéxí jìhuà?", "Anh có kế hoạch học tập gì?"],
+      ["我想提高我的汉语水平。", "Wǒ xiǎng tígāo wǒ de Hànyǔ shuǐpíng.", "Tôi muốn nâng cao trình độ tiếng Trung."],
+      ["多听多说，就能记住。", "Duō tīng duō shuō, jiù néng jìzhù.", "Nghe nhiều nói nhiều thì sẽ nhớ."]
+    ],
+    hoiThoai: [
+      ["A", "你有什么学习计划？", "Nǐ yǒu shénme xuéxí jìhuà?", "Anh có kế hoạch học gì?"],
+      ["B", "我想三个月以后考HSK三级。", "Wǒ xiǎng sān ge yuè yǐhòu kǎo HSK sān jí.", "Tôi muốn ba tháng nữa thi HSK cấp 3."],
+      ["A", "你每天怎么学？", "Nǐ měitiān zěnme xué?", "Mỗi ngày anh học thế nào?"],
+      ["B", "每天学二十分钟，复习生词，练习说话。", "Měitiān xué èrshí fēnzhōng, fùxí shēngcí, liànxí shuōhuà.", "Mỗi ngày học hai mươi phút, ôn từ mới, luyện nói."],
+      ["A", "别忘了把生词写在本子上。", "Bié wàngle bǎ shēngcí xiě zài běnzi shang.", "Đừng quên viết từ mới vào vở nhé."],
+      ["B", "好主意！", "Hǎo zhǔyi!", "Ý hay đấy!"]
+    ],
+    meo: "Câu 把: chủ ngữ + 把 + tân ngữ + động từ + phần thêm (完, 在…, 给…): 我把作业做完了. Động từ sau 把 không đứng một mình."
+  },
+  {
+    id: 29, chuong: 7, ten: "Họp, báo cáo công việc", tenZh: "开会", hsk: "HSK 3",
+    tu: [
+      ["开会", "kāihuì", "họp"], ["会议室", "huìyìshì", "phòng họp"], ["报告", "bàogào", "báo cáo"], ["讨论", "tǎolùn", "thảo luận"],
+      ["意见", "yìjiàn", "ý kiến"], ["同意", "tóngyì", "đồng ý"], ["完成", "wánchéng", "hoàn thành"], ["紧", "jǐn", "gấp, chặt"]
+    ],
+    cau: [
+      ["下午两点在会议室开会。", "Xiàwǔ liǎng diǎn zài huìyìshì kāihuì.", "Hai giờ chiều họp ở phòng họp."],
+      ["今天我们讨论新的计划。", "Jīntiān wǒmen tǎolùn xīn de jìhuà.", "Hôm nay chúng ta thảo luận kế hoạch mới."],
+      ["大家有什么意见？", "Dàjiā yǒu shénme yìjiàn?", "Mọi người có ý kiến gì không?"],
+      ["我同意这个计划。", "Wǒ tóngyì zhège jìhuà.", "Tôi đồng ý kế hoạch này."],
+      ["这个工作什么时候能完成？", "Zhège gōngzuò shénme shíhou néng wánchéng?", "Việc này khi nào có thể hoàn thành?"],
+      ["我下星期把报告发给您。", "Wǒ xià xīngqī bǎ bàogào fā gěi nín.", "Tuần sau tôi gửi báo cáo cho ông."]
+    ],
+    hoiThoai: [
+      ["Giám đốc", "今天我们讨论新的计划。大家有什么意见？", "Jīntiān wǒmen tǎolùn xīn de jìhuà. Dàjiā yǒu shénme yìjiàn?", "Hôm nay ta thảo luận kế hoạch mới. Mọi người có ý kiến gì?"],
+      ["A", "我同意这个计划，可是时间有点儿紧。", "Wǒ tóngyì zhège jìhuà, kěshì shíjiān yǒudiǎnr jǐn.", "Tôi đồng ý kế hoạch, nhưng thời gian hơi gấp."],
+      ["Giám đốc", "这个工作什么时候能完成？", "Zhège gōngzuò shénme shíhou néng wánchéng?", "Việc này khi nào xong được?"],
+      ["A", "下个月十号以前能完成。", "Xià ge yuè shí hào yǐqián néng wánchéng.", "Trước ngày 10 tháng sau có thể xong."],
+      ["Giám đốc", "好，请把报告发给我。", "Hǎo, qǐng bǎ bàogào fā gěi wǒ.", "Được, gửi báo cáo cho tôi nhé."],
+      ["A", "没问题，我明天发给您。", "Méi wèntí, wǒ míngtiān fā gěi nín.", "Không vấn đề gì, mai tôi gửi ông."]
+    ],
+    meo: "Mốc thời gian + 以前 = trước mốc đó (十号以前: trước ngày 10). Trong cuộc họp nên dùng 您 với cấp trên và đối tác."
+  },
+  {
+    id: 30, chuong: 7, ten: "Phỏng vấn, giới thiệu năng lực", tenZh: "面试", hsk: "HSK 3",
+    tu: [
+      ["面试", "miànshì", "phỏng vấn"], ["经验", "jīngyàn", "kinh nghiệm"], ["能力", "nénglì", "năng lực"], ["负责", "fùzé", "phụ trách"],
+      ["毕业", "bìyè", "tốt nghiệp"], ["专业", "zhuānyè", "chuyên ngành"], ["优点", "yōudiǎn", "ưu điểm"], ["销售", "xiāoshòu", "bán hàng, kinh doanh"]
+    ],
+    cau: [
+      ["请你介绍一下自己。", "Qǐng nǐ jièshào yíxià zìjǐ.", "Mời anh giới thiệu về bản thân."],
+      ["我大学毕业已经十年了。", "Wǒ dàxué bìyè yǐjīng shí nián le.", "Tôi tốt nghiệp đại học đã mười năm."],
+      ["我有五年的工作经验。", "Wǒ yǒu wǔ nián de gōngzuò jīngyàn.", "Tôi có năm năm kinh nghiệm làm việc."],
+      ["我以前负责销售。", "Wǒ yǐqián fùzé xiāoshòu.", "Trước đây tôi phụ trách bán hàng."],
+      ["我的优点是认真、负责。", "Wǒ de yōudiǎn shì rènzhēn, fùzé.", "Ưu điểm của tôi là chăm chỉ, có trách nhiệm."],
+      ["你为什么想来我们公司？", "Nǐ wèishénme xiǎng lái wǒmen gōngsī?", "Vì sao anh muốn đến công ty chúng tôi?"]
+    ],
+    hoiThoai: [
+      ["Nhà tuyển dụng", "请你介绍一下自己。", "Qǐng nǐ jièshào yíxià zìjǐ.", "Mời anh giới thiệu bản thân."],
+      ["Ứng viên", "我叫阮文明，我有五年的工作经验。", "Wǒ jiào Ruǎn Wénmíng, wǒ yǒu wǔ nián de gōngzuò jīngyàn.", "Tôi là Nguyễn Văn Minh, có năm năm kinh nghiệm."],
+      ["Nhà tuyển dụng", "你以前负责什么工作？", "Nǐ yǐqián fùzé shénme gōngzuò?", "Trước đây anh phụ trách việc gì?"],
+      ["Ứng viên", "我以前负责销售，也会说一点儿汉语。", "Wǒ yǐqián fùzé xiāoshòu, yě huì shuō yìdiǎnr Hànyǔ.", "Trước đây tôi phụ trách bán hàng, cũng biết nói chút tiếng Trung."],
+      ["Nhà tuyển dụng", "你为什么想来我们公司？", "Nǐ wèishénme xiǎng lái wǒmen gōngsī?", "Vì sao anh muốn vào công ty chúng tôi?"],
+      ["Ứng viên", "因为你们公司很有名，我想在这儿学习和发展。", "Yīnwèi nǐmen gōngsī hěn yǒumíng, wǒ xiǎng zài zhèr xuéxí hé fāzhǎn.", "Vì công ty rất nổi tiếng, tôi muốn học hỏi và phát triển ở đây."]
+    ],
+    meo: "Kinh nghiệm: 有 + số năm + 的 + 工作经验. Muốn nhấn mạnh thời gian, nơi chốn của việc đã xảy ra dùng 是…的: 我是去年来的 (tôi đến từ năm ngoái)."
   }
+
 ];
