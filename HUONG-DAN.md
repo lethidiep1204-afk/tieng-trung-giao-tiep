@@ -10,6 +10,7 @@ App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 90 n
 | app.js | Phần chạy app (không cần sửa) |
 | data.js | **Nội dung 30 bài học**, chương, hình nền từng mục (ANH_MUC) – sửa / thêm bài ở đây |
 | hsk.js | **Kho từ HSK 1–5** – thêm từ vào đúng cấp |
+| phim-tinh-huong.js | **Kịch bản 12 phim tình huống** (nhân vật, giọng, lời thoại) – sửa lời hoặc thêm phim theo mẫu |
 | img/ | 4 hình nền cổ phong (mỗi cảnh 2 bản: `-doc` cho điện thoại, `-ngang` cho máy tính) |
 | manifest.json, icon-192.png, icon-512.png, icon.svg | Biểu tượng khi thêm app ra màn hình chính |
 
@@ -59,3 +60,9 @@ App tự học tiếng Trung giao tiếp trên điện thoại: lộ trình 90 n
 - Chọn nhân vật muốn lồng tiếng → «▶ Phát từ đầu». Đến lời của nhân vật đó, phim tự tắt tiếng, anh nói vào micro, app chấm điểm; bấm «Nghe phim gốc», «Lồng lại» hoặc «Tiếp».
 - Phụ đề lệch giờ: mở «Lời thoại», bấm −½s / +½s ở câu bị lệch; câu sai thì bấm 🗑 để xóa.
 - Một số video bị chủ kênh chặn phát ngoài YouTube – khi đó chọn video khác.
+
+## 8. 🎭 12 phim tình huống (hoạt hình + giọng tự nhiên)
+- Trong mục **Lồng tiếng phim**, phần trên là 12 phim tình huống đời sống (trà sữa, hàng xóm, gọi xe Didi, trả giá ở chợ, ăn lẩu, vé tàu cao tốc, gặp đối tác, hẹn lịch qua điện thoại, sửa điện thoại, khách sạn, bánh sinh nhật cho con, mời đối tác ăn tối), xếp từ HSK 1 đến HSK 3.
+- Mở phim → bấm **«Tạo giọng tự nhiên»** một lần: 小林 dùng Gemini tạo giọng người thật cho từng nhân vật, lưu ngay trong điện thoại (lần sau không tạo lại, xem không cần mạng cho phần giọng). Chưa có khóa hoặc hết lượt miễn phí thì app tự dùng giọng máy của điện thoại.
+- Chọn vai (thường là «Anh Hảo») → ▶ Phát từ đầu: đến lời của vai đó, anh nói vào micro, app chấm điểm; có «Nghe mẫu», «Nói lại», «Tiếp». Hết phim có điểm trung bình và điểm cao nhất.
+- Thêm phim mới: mở `phim-tinh-huong.js`, chép một khối phim, sửa id, tên, bối cảnh (quay, hanh-lang, xe, cho, ban-an, van-phong), nhân vật và lời thoại.

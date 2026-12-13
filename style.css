@@ -317,3 +317,26 @@ details.card summary{cursor:pointer; font-size:14.5px}
 .chinh button{border:1px solid var(--vien); background:#fff; border-radius:7px; font-size:11px; padding:2px 5px}
 @media (prefers-reduced-motion:reduce){.long-nhac{animation:none}}
 .chip{text-decoration:none}
+
+/* Phim tình huống */
+.luoi-th{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px}
+.o-th{background:var(--giay); border:1px solid var(--vien); border-radius:14px; overflow:hidden; text-decoration:none; color:inherit; display:flex; flex-direction:column}
+.o-th .canh-svg{display:block; width:100%; height:auto}
+.o-chu{padding:8px 10px; display:flex; flex-direction:column; gap:2px}
+.o-chu b{font-size:14px} .o-chu small{font-size:11.5px; color:var(--mo)} .o-chu .best{font-size:11.5px; color:var(--xanh); font-weight:600}
+.san-khau{border-radius:16px; overflow:hidden; border:2px solid var(--vang); box-shadow:var(--bong); background:#fff}
+.san-khau .canh-svg{display:block; width:100%; height:auto}
+.nguoi .than{transition:transform .3s}
+.nguoi.noi .than{animation:nhun .5s ease-in-out infinite alternate}
+.nguoi .mieng{transform-box:fill-box; transform-origin:center}
+.nguoi.noi .mieng{animation:mieng .16s ease-in-out infinite alternate}
+.nguoi .mat{transform-box:fill-box; transform-origin:center; animation:chop 4s infinite}
+@keyframes mieng{from{transform:scaleY(.6)}to{transform:scaleY(3.4)}}
+@keyframes nhun{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@keyframes chop{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.khoi{animation:khoi 2s ease-in-out infinite}
+@keyframes khoi{0%{opacity:.2;transform:translateY(4px)}50%{opacity:.8}100%{opacity:0;transform:translateY(-6px)}}
+.giong-tt{margin-top:8px; font-size:13.5px; color:var(--mo); display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.xanh-chu{color:var(--xanh); font-weight:600}
+@media (min-width:700px){ .luoi-th{grid-template-columns:repeat(3,1fr)} }
+@media (prefers-reduced-motion:reduce){.nguoi.noi .than,.nguoi .mat,.khoi{animation:none}}

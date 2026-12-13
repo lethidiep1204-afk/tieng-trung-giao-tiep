@@ -205,13 +205,13 @@ document.addEventListener('click', e => {
 function route() {
   const [p, a, b] = location.hash.replace(/^#\/?/, '').split('/');
   if ('speechSynthesis' in window) speechSynthesis.cancel();
-  clearInterval(phimTimer);
+  clearInterval(phimTimer); if (typeof dungPhimTH === 'function') dungPhimTH();
   document.querySelectorAll('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === (['bai', 'pinyin'].includes(p) ? '' : p === 'phim' ? 'choi' : (p || ''))));
   const baiR = p === 'bai' ? BAI_HOC.find(x => x.id === +a) : null;
   datNen(baiR ? anhBai(baiR) : p === 'hsk' ? ANH_MUC['hsk' + (+a || 1)] : (p && ANH_MUC[p]) || '');
   if (p === 'bai') viewBai(+a || 1, b || 'tu');
   else if (p === 'hsk') viewHSK(a, b);
-  else if (p === 'phim') viewPhim(a);
+  else if (p === 'phim') (a === 'th' ? viewPhimTH(b) : viewPhim(a));
   else if (p === 'the') viewThe();
   else if (p === 'choi') viewChoi(a);
   else if (p === 'ai') viewAI();
@@ -270,7 +270,7 @@ function viewHome() {
     </section>
     ${today}
     <a class="bai" href="#/hsk" style="border-color:var(--vang)"><span class="zhbig">词汇</span><span class="ten">Kho từ HSK 1–5<small>${Object.values(HSK_CAP).reduce((a, v) => a + v.length, 0)} từ · lộ trình học HSK 1–3, HSK 4–5 mở rộng</small></span><span>›</span></a>
-    <a class="bai" href="#/phim" style="border-color:var(--vang)"><span class="zhbig">配音</span><span class="ten">🎬 Lồng tiếng phim<small>Phim ngắn YouTube · đóng vai nhân vật, chấm điểm</small></span><span>›</span></a>
+    <a class="bai" href="#/phim" style="border-color:var(--vang)"><span class="zhbig">配音</span><span class="ten">🎬 Lồng tiếng phim<small>12 phim tình huống đời sống + phim YouTube · đóng vai, chấm điểm</small></span><span>›</span></a>
     <a class="bai" href="#/pinyin" style="border-color:var(--vang)"><span class="zhbig">拼音</span><span class="ten">Ôn pinyin & 4 thanh điệu<small>Nên xem trước khi bắt đầu – có so sánh với dấu tiếng Việt</small></span><span>›</span></a>
     ${chuong}
     <p class="muted" style="text-align:center;margin-top:20px">Mỗi bài có 3 ngày: ● Từ vựng ● Mẫu câu ● Hội thoại · mỗi ngày thêm 7–8 từ HSK</p>`;
@@ -431,7 +431,7 @@ function viewChoi(ma) {
     app.innerHTML = biaMuc('choi', 'Trò chơi ôn tập', '游戏', 'Vừa chơi vừa nhớ từ') + `
       <label class="lb" for="pv">Lấy từ và câu trong:</label><select id="pv">${opts}</select>
       <p class="muted" id="pvInfo"></p>
-      <a class="phim-the" href="#/phim"><span class="ic">🎬</span><span><b>Lồng tiếng phim</b><small>Dán link YouTube, 小林 làm phụ đề, anh đóng vai nhân vật và nói thay lời</small></span><span>›</span></a>
+      <a class="phim-the" href="#/phim"><span class="ic">🎬</span><span><b>Lồng tiếng phim</b><small>12 phim tình huống đời sống có giọng tự nhiên, thêm phim YouTube; anh đóng vai và nói thay lời</small></span><span>›</span></a>
     <div class="games">${TRO_CHOI.map(t => `<a class="game-tile" href="#/choi/${t.ma}"><span class="ic">${t.ic}</span><b>${t.ten}</b><small>${t.mo}</small>${S.best[t.ma] != null ? `<span class="best">Kỷ lục: ${S.best[t.ma]}</span>` : ''}</a>`).join('')}</div>`;
     const pv = $('#pv'); pv.value = phamVi;
     const info = () => { const p = poolTheoPhamVi(); $('#pvInfo').textContent = `${p.length} từ và câu sẽ xuất hiện trong trò chơi.`; };
@@ -822,6 +822,208 @@ function viewHSK(a, b) {
 }
 
 /* =====================================================================
+   🎭 PHIM TÌNH HUỐNG – hoạt hình vẽ trong app + giọng Gemini tự nhiên
+   Giọng tạo một lần bằng khóa Gemini rồi lưu trong máy (IndexedDB);
+   chưa có khóa / hết lượt thì dùng giọng đọc của điện thoại.
+   ===================================================================== */
+const KHO_AM = (() => {
+  let dbp;
+  const mo = () => dbp || (dbp = new Promise((res, rej) => { try { const r = indexedDB.open('tieng-trung-am', 1); r.onupgradeneeded = () => r.result.createObjectStore('am'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+  return {
+    lay: async k => { try { const db = await mo(); return await new Promise(res => { const q = db.transaction('am').objectStore('am').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } },
+    luu: async (k, v) => { try { const db = await mo(); await new Promise(res => { const t = db.transaction('am', 'readwrite'); t.objectStore('am').put(v, k); t.oncomplete = res; t.onerror = res; }); } catch (e) { } }
+  };
+})();
+function pcmSangWav(b64, rate) {
+  const bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), u = new Uint8Array(buf);
+  const ghi = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ghi(0, 'RIFF'); v.setUint32(4, 36 + n, true); ghi(8, 'WAVE'); ghi(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ghi(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) u[44 + i] = bin.charCodeAt(i);
+  return new Blob([buf], { type: 'audio/wav' });
+}
+const TTS_MODELS = ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-tts', 'gemini-2.5-flash-tts'];
+async function giongGemini(zh, voice, phong) {
+  const ds = [S.ttsModel, ...TTS_MODELS].filter((v, i, a) => v && a.indexOf(v) === i);
+  let loi = '';
+  for (const m of ds) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: `Speak as ${phong}. Say this line in natural, conversational Mandarin Chinese (Putonghua) at a relaxed everyday pace, with real emotion: ${zh}` }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
+      })
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data);
+      if (part) { if (S.ttsModel !== m) { S.ttsModel = m; save(); } const rate = +((/rate=(\d+)/.exec(part.inlineData.mimeType || '') || [])[1]) || 24000; return pcmSangWav(part.inlineData.data, rate); }
+      loi = 'không có âm thanh'; continue;
+    }
+    const body = await r.text();
+    if (/API key not valid|API_KEY_INVALID/i.test(body)) throw new Error('Khóa Gemini không đúng. Vào Cài đặt kiểm tra lại.');
+    if (r.status === 429) { const e = new Error('Hết lượt tạo giọng miễn phí lúc này'); e.het = true; throw e; }
+    loi = 'mã ' + r.status;
+  }
+  throw new Error('Gemini chưa tạo được giọng (' + loi + ').');
+}
+const khoaAm = (p, i) => { const nv = p.nv.find(n => n.ma === p.cau[i][0]); return `${p.id}|${i}|${nv.giong}|${p.cau[i][1]}`; };
+async function demAmCo(p) { let c = 0; for (let i = 0; i < p.cau.length; i++) if (await KHO_AM.lay(khoaAm(p, i))) c++; return c; }
+async function taoGiongPhim(p, baoTien) {
+  for (let i = 0; i < p.cau.length; i++) {
+    const k = khoaAm(p, i); if (await KHO_AM.lay(k)) { baoTien(i + 1); continue; }
+    const nv = p.nv.find(n => n.ma === p.cau[i][0]);
+    let blob, thu = 0;
+    while (!blob) {
+      try { blob = await giongGemini(p.cau[i][1], nv.giong, nv.phong); }
+      catch (e) { if (e.het && thu++ < 1) { baoTien(i, 'Đang chờ Gemini 30 giây…'); await new Promise(r => setTimeout(r, 30000)); continue; } throw e; }
+    }
+    await KHO_AM.luu(k, blob); baoTien(i + 1);
+  }
+}
+
+/* ---------- Vẽ cảnh và nhân vật (SVG) ---------- */
+const DA = '#f2d3b3';
+function veNguoi(nv, x) {
+  const toc = nv.toc === 'hoi' ? '#5b4a40' : '#2b1d16';
+  const tocSau = nv.toc === 'dai' ? `<path d="M-33 20 Q-36 70 -22 92 L22 92 Q36 70 33 20 Z" fill="${toc}"/>` : '';
+  const tocTruoc = nv.toc === 'bui' ? `<circle cx="0" cy="-30" r="13" fill="${toc}"/><path d="M-31 18 Q-32 -18 0 -20 Q32 -18 31 18 Q24 0 0 -4 Q-20 -2 -31 18Z" fill="${toc}"/>`
+    : nv.toc === 'dai' ? `<path d="M-32 22 Q-33 -18 0 -20 Q33 -18 32 22 Q26 2 6 -2 Q-18 4 -32 22Z" fill="${toc}"/>`
+      : `<path d="M-31 12 Q-30 -20 0 -20 Q30 -20 31 12 Q22 -2 -4 -6 Q-22 -4 -31 12Z" fill="${toc}"/>`;
+  return `<g class="nguoi" data-ma="${nv.ma}" transform="translate(${x} 96)"><g class="than">
+    ${tocSau}
+    <path d="M-46 150 L-46 92 Q-46 62 -16 58 L16 58 Q46 62 46 92 L46 150 Z" fill="${nv.ao}"/>
+    <path d="M-12 58 L0 76 L12 58 Z" fill="${DA}"/><rect x="-8" y="40" width="16" height="20" fill="${DA}"/>
+    <ellipse cx="0" cy="12" rx="30" ry="33" fill="${DA}"/>
+    ${tocTruoc}
+    <g class="mat"><ellipse cx="-11" cy="12" rx="3" ry="3.6" fill="#2b1d16"/><ellipse cx="11" cy="12" rx="3" ry="3.6" fill="#2b1d16"/></g>
+    <ellipse cx="-19" cy="24" rx="5" ry="3" fill="#f0a9a0" opacity=".55"/><ellipse cx="19" cy="24" rx="5" ry="3" fill="#f0a9a0" opacity=".55"/>
+    <ellipse class="mieng" cx="0" cy="30" rx="7" ry="2.4" fill="#8c2f2a"/>
+  </g></g>`;
+}
+function veCanh(p) {
+  const m = p.mau, bien = `<g transform="translate(200 30)"><rect x="-58" y="-18" width="116" height="34" rx="6" fill="#7f1711"/><rect x="-54" y="-14" width="108" height="26" rx="4" fill="none" stroke="#e8b532" stroke-width="1.5"/><text x="0" y="6" text-anchor="middle" font-size="18" fill="#f8e7b9" font-family="Noto Serif SC,serif">${esc(p.bien)}</text></g>`;
+  const den = x => `<g transform="translate(${x} 0)"><line x1="0" y1="0" x2="0" y2="14" stroke="#7f1711"/><ellipse cx="0" cy="26" rx="11" ry="13" fill="#c0392b"/><rect x="-5" y="37" width="10" height="5" fill="#e8b532"/></g>`;
+  let nen = `<rect width="400" height="240" fill="${m}"/>`, truoc = '';
+  if (p.canh === 'quay') {
+    nen += `<rect y="150" width="400" height="90" fill="#00000010"/><g opacity=".55">${[0, 1, 2].map(r => `<rect x="${r * 140 + 18}" y="62" width="110" height="6" rx="2" fill="#a07a55"/>` + [0, 1, 2, 3].map(c => `<rect x="${r * 140 + 24 + c * 26}" y="${44}" width="16" height="18" rx="3" fill="${['#e07a5f', '#3f7f74', '#c9a45c', '#6d597a'][(r + c) % 4]}"/>`).join('')).join('')}</g>` + bien;
+    truoc = `<rect x="0" y="196" width="400" height="44" fill="#8a5a3c"/><rect x="0" y="192" width="400" height="8" fill="#a8744f"/>`;
+  } else if (p.canh === 'hanh-lang') {
+    nen += `<rect y="200" width="400" height="40" fill="#cdbfa3"/>${[60, 330].map((x, i) => `<rect x="${x - 34}" y="70" width="68" height="132" rx="3" fill="${i ? '#8a5a3c' : '#a8744f'}"/><circle cx="${x + 22}" cy="140" r="3.5" fill="#e8b532"/><rect x="${x - 16}" y="82" width="32" height="16" rx="3" fill="#f8e7b9"/><text x="${x}" y="95" text-anchor="middle" font-size="12" fill="#5a3a2a">${i ? '301' : esc(p.bien)}</text>`).join('')}<path d="M196 200 q-14 -40 4 -64 q18 24 4 64z" fill="#3f7f74"/><rect x="186" y="196" width="28" height="18" rx="3" fill="#a8443a"/>`;
+  } else if (p.canh === 'xe') {
+    nen += `<rect width="400" height="150" fill="#bcd3e0"/>${[20, 70, 130, 230, 300, 350].map((x, i) => `<rect x="${x}" y="${60 + (i % 3) * 18}" width="${36 + (i % 2) * 14}" height="${100 - (i % 3) * 18}" fill="#8fa9b9"/>`).join('')}<rect y="138" width="400" height="12" fill="#6b7a82"/><path d="M0 0 H400 V40 Q200 20 0 40Z" fill="#2f3e46"/>`;
+    truoc = `<path d="M0 205 Q200 182 400 205 V240 H0Z" fill="#2f3e46"/><circle cx="290" cy="212" r="22" fill="none" stroke="#111" stroke-width="7"/><rect x="40" y="208" width="64" height="12" rx="4" fill="#6b7a82"/><text x="72" y="217" text-anchor="middle" font-size="8" fill="#e8f0f3">${esc(p.bien)}</text>`;
+  } else if (p.canh === 'cho') {
+    nen += `<rect y="150" width="400" height="90" fill="#d9b98a"/>` + [...Array(10)].map((_, i) => `<path d="M${i * 40} 0 h40 v38 q-20 14 -40 0z" fill="${i % 2 ? '#fff3d1' : '#c0392b'}"/>`).join('') + `<g transform="translate(0 20)">${bien}</g>`;
+    truoc = `<rect x="0" y="190" width="400" height="50" fill="#8a5a3c"/>` + [...Array(14)].map((_, i) => `<circle cx="${14 + i * 28}" cy="${188 - (i % 3) * 4}" r="12" fill="${['#f4a261', '#e9c46a', '#e76f51', '#9bc53d'][i % 4]}"/>`).join('');
+  } else if (p.canh === 'ban-an') {
+    nen += [40, 128, 272, 360].map(den).join('') + `<rect x="150" y="4" width="100" height="28" rx="4" fill="#7f1711"/><text x="200" y="24" text-anchor="middle" font-size="16" fill="#f8e7b9" font-family="Noto Serif SC,serif">${esc(p.bien)}</text>`;
+    truoc = `<ellipse cx="200" cy="230" rx="230" ry="44" fill="#7a4b3a"/><ellipse cx="200" cy="206" rx="44" ry="14" fill="#444"/><ellipse cx="200" cy="200" rx="40" ry="11" fill="#c0392b"/><path d="M188 186 q-6 -12 2 -22 M204 184 q-6 -12 2 -22 M218 186 q-6 -12 2 -22" stroke="#fff" stroke-width="2" fill="none" opacity=".7" class="khoi"/>`;
+  } else if (p.canh === 'van-phong') {
+    nen += `<rect x="40" y="30" width="150" height="100" fill="#cfe0e8" stroke="#8a7a66" stroke-width="5"/>${[50, 78, 110, 140, 165].map((x, i) => `<rect x="${x}" y="${70 + (i % 2) * 16}" width="20" height="${60 - (i % 2) * 16}" fill="#9fb4c0"/>`).join('')}<rect x="250" y="6" width="96" height="30" rx="4" fill="#2f3e46"/><text x="298" y="27" text-anchor="middle" font-size="14" fill="#e8f0f3" font-family="Noto Serif SC,serif">${esc(p.bien)}</text><path d="M370 196 q-14 -46 6 -70 q18 26 6 70z" fill="#3f7f74"/>`;
+    truoc = `<rect x="0" y="198" width="400" height="42" fill="#6b4f3a"/><rect x="0" y="194" width="400" height="8" fill="#8a6a50"/><rect x="176" y="182" width="48" height="14" rx="3" fill="#f8f1e4"/><ellipse cx="150" cy="192" rx="9" ry="5" fill="#fff"/>`;
+  }
+  const vtX = { trai: 105, phai: 295, giua: 200 };
+  const ng = p.nv.map(n => veNguoi(n, p.nv.length > 2 ? ({ trai: 80, giua: 200, phai: 320 })[n.vt] : vtX[n.vt] || 200)).join('');
+  return `<svg viewBox="0 0 400 240" class="canh-svg" role="img" aria-label="${esc(p.ten)}">${nen}${ng}${truoc}</svg>`;
+}
+
+/* ---------- Danh sách & trình chiếu ---------- */
+let phienTH = 0, amDangPhat = null;
+function dungPhimTH() { phienTH++; if (amDangPhat) { try { amDangPhat.pause(); } catch (e) { } amDangPhat = null; } if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function theTH() {
+  return `<h3 class="tieu-muc">🎭 Phim tình huống của 小林 (${PHIM_TH.length} phim)</h3>
+    <p class="muted" style="margin-top:-4px">Phim hoạt hình đời sống, giọng lồng tự nhiên. Chọn một nhân vật để anh lồng tiếng.</p>
+    <div class="luoi-th">${PHIM_TH.map((p, i) => { const d = (S.phimTH || {})[p.id]; return `<a class="o-th" href="#/phim/th/${p.id}">${veCanh(p)}<span class="o-chu"><b>${i + 1}. ${esc(p.ten)}</b><small><span class="zh">${esc(p.tenZh)}</span> · ${esc(p.hsk)} · ${esc(p.nhom)}</small>${d && d.best != null ? `<span class="best">Điểm cao nhất: ${d.best}</span>` : ''}</span></a>`; }).join('')}</div>`;
+}
+function viewPhimTH(id) {
+  dungPhimTH();
+  const p = PHIM_TH.find(x => x.id === id); if (!p) { location.hash = '#/phim'; return; }
+  const ten = ma => p.nv.find(n => n.ma === ma)?.ten || ma;
+  let vai = '', diem = {};
+  app.innerHTML = `<a class="back" href="#/phim">‹ Phim lồng tiếng</a>
+    <h1 class="page" style="font-size:19px"><span class="zh">${esc(p.tenZh)}</span> ${esc(p.ten)} <span class="badge">${esc(p.hsk)}</span></h1>
+    <div class="san-khau" id="sk">${veCanh(p)}</div>
+    <div class="phu-de" id="pd"><div class="muted">Bấm ▶ để xem phim. Phụ đề hiện ở đây.</div></div>
+    <div class="giong-tt" id="gtt"></div>
+    <label class="lb" for="vai" style="margin-top:8px">Anh lồng tiếng cho:</label>
+    <select id="vai"><option value="">— Chỉ xem phim —</option>${p.nv.filter(n => p.cau.some(c => c[0] === n.ma)).map(n => `<option value="${n.ma}" ${n.ma === 'hao' ? '' : ''}>${esc(n.ten)}</option>`).join('')}</select>
+    <div class="row-btn" style="margin:10px 0"><button class="btn" id="phat">▶ Phát từ đầu</button><button class="btn vien" id="dung">⏹ Dừng</button></div>
+    <div id="ketQua"></div>
+    <div class="meo"><b>💡 Mẹo:</b> ${esc(p.meo)}</div>
+    <details class="card"><summary><b>📜 Lời thoại (${p.cau.length} câu)</b></summary>${p.cau.map(([ma, zh, py, vi]) => itemHTML([zh, py, ten(ma) + ': ' + vi], { mic: true, cau: true })).join('')}</details>`;
+  const pd = $('#pd'), gtt = $('#gtt');
+  const dangNoi = ma => document.querySelectorAll('#sk .nguoi').forEach(g => g.classList.toggle('noi', g.dataset.ma === ma));
+  const hienPD = (i, them = '') => { const [ma, zh, py, vi] = p.cau[i]; pd.innerHTML = `<small class="muted">${esc(ten(ma))}</small><div class="zh">${esc(zh)}</div>${S.showPy ? `<div class="py">${esc(py)}</div>` : ''}<div class="vi">${esc(vi)}</div>${them}`; };
+  const capNhatGiong = async () => {
+    const co = await demAmCo(p);
+    if (co === p.cau.length) gtt.innerHTML = `<span class="xanh-chu">🎙 Giọng tự nhiên đã sẵn sàng (${co}/${p.cau.length} câu)</span>`;
+    else if (!S.key) gtt.innerHTML = `🔈 Đang dùng giọng máy. Muốn giọng người tự nhiên: dán khóa Gemini trong mục <a href="#/ai">小林 AI</a>.`;
+    else { gtt.innerHTML = `🎙 Giọng tự nhiên: ${co}/${p.cau.length} câu <button class="btn vang nho" id="taoG">Tạo giọng tự nhiên</button>`; $('#taoG').onclick = taoG; }
+  };
+  const taoG = async () => {
+    gtt.innerHTML = '⏳ 小林 đang tạo giọng… 0/' + p.cau.length;
+    try { await taoGiongPhim(p, (n, tb) => { gtt.innerHTML = `⏳ ${tb || '小林 đang tạo giọng…'} ${n}/${p.cau.length}`; }); toast('Đã có giọng tự nhiên cho phim này'); }
+    catch (e) { toast(e.message); gtt.innerHTML = `⚠️ ${esc(e.message)} – câu chưa có giọng sẽ dùng giọng máy.`; setTimeout(capNhatGiong, 4000); return; }
+    capNhatGiong();
+  };
+  const docCau = async (i, phien) => {
+    const [ma, zh] = p.cau[i]; const nv = p.nv.find(n => n.ma === ma);
+    const blob = await KHO_AM.lay(khoaAm(p, i));
+    if (phien !== phienTH) return;
+    if (blob) {
+      await new Promise(res => { const a = new Audio(URL.createObjectURL(blob)); amDangPhat = a; a.onended = a.onerror = () => { URL.revokeObjectURL(a.src); res(); }; a.play().catch(res); });
+    } else if ('speechSynthesis' in window) {
+      await new Promise(res => { speechSynthesis.cancel(); const u = taoLoi(zh, { giong: p.nv.indexOf(nv) }); u.pitch = nv.gioi === 'nu' ? 1.2 : 0.85; u.onend = u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 12000); });
+    }
+  };
+  const luotLong = (i, phien) => new Promise(async xong => {
+    const [ma, zh] = p.cau[i];
+    const nghe1 = async () => {
+      hienPD(i, `<div class="long-nhac">🎤 Đến lượt anh! Nói câu này…</div>`); dangNoi(ma);
+      if (!SR) { hienPD(i, `<div class="kq">${loiMic('unsupported')}</div>`); return nutLong(); }
+      let kq; try { kq = { alts: await nghe() }; } catch (e) { kq = { loi: e }; }
+      if (phien !== phienTH) return xong();
+      dangNoi(null);
+      if (kq.alts) { diem[i] = chamDiem(zh, kq.alts).diem; hienPD(i, `<div class="kq">${ketQuaHTML(zh, kq.alts)}</div>`); }
+      else hienPD(i, `<div class="kq">${loiMic(kq.loi)}</div>`);
+      nutLong();
+    };
+    const nutLong = () => {
+      pd.insertAdjacentHTML('beforeend', `<div class="row-btn" style="justify-content:center;margin-top:8px"><button class="btn vang nho" id="mau">🔊 Nghe mẫu</button><button class="btn vien nho" id="lai">↺ Nói lại</button><button class="btn nho" id="tiep">▶ Tiếp</button></div>`);
+      $('#mau').onclick = async () => { dangNoi(ma); await docCau(i, phienTH); dangNoi(null); };
+      $('#lai').onclick = nghe1;
+      $('#tiep').onclick = () => xong();
+    };
+    nghe1();
+  });
+  const tongKet = () => {
+    const ds = Object.values(diem); if (!vai || !ds.length) return;
+    const tb = Math.round(ds.reduce((a, b) => a + b, 0) / ds.length);
+    S.phimTH = S.phimTH || {}; const cu = S.phimTH[p.id] || {}; if (cu.best == null || tb > cu.best) cu.best = tb; S.phimTH[p.id] = cu; save();
+    $('#ketQua').innerHTML = `<div class="card end"><div style="font-size:40px">${tb >= 85 ? '🏆' : tb >= 60 ? '👍' : '💪'}</div><div class="score">${tb}</div>
+      <div class="muted">Lồng tiếng vai «${esc(ten(vai))}» · ${ds.length} câu · cao nhất ${cu.best}</div>
+      <p>${tb >= 85 ? '太棒了！Lồng tiếng như người bản xứ!' : tb >= 60 ? '不错！Thêm vài lần nữa là thuần thục.' : '加油！Xem phim vài lần rồi lồng lại nhé.'}</p></div>`;
+    $('#ketQua').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  const phat = async () => {
+    dungPhimTH(); const phien = phienTH; diem = {}; $('#ketQua').innerHTML = '';
+    for (let i = 0; i < p.cau.length; i++) {
+      if (phien !== phienTH) return;
+      const ma = p.cau[i][0];
+      if (vai && ma === vai) { await luotLong(i, phien); continue; }
+      hienPD(i); dangNoi(ma); await docCau(i, phien); dangNoi(null);
+      await new Promise(r => setTimeout(r, 380));
+    }
+    if (phien === phienTH) { pd.innerHTML = '<div class="muted">🎬 Hết phim. Bấm ▶ để xem lại hoặc chọn vai để lồng tiếng.</div>'; tongKet(); }
+  };
+  $('#vai').onchange = e => { vai = e.target.value; dungPhimTH(); dangNoi(null); $('#ketQua').innerHTML = ''; toast(vai ? `Anh lồng tiếng vai «${ten(vai)}». Bấm ▶ Phát từ đầu.` : 'Chế độ xem phim'); };
+  $('#phat').onclick = phat;
+  $('#dung').onclick = () => { dungPhimTH(); dangNoi(null); };
+  capNhatGiong();
+}
+
+/* =====================================================================
    🎬 LỒNG TIẾNG PHIM (YouTube)
    Dán link YouTube công khai → 小林 (Gemini) xem phim, làm phụ đề có thời gian
    → xem phụ đề song ngữ hoặc đóng vai một nhân vật để lồng tiếng, chấm điểm.
@@ -872,7 +1074,8 @@ function viewPhim(id) {
   clearInterval(phimTimer);
   if (id) return xemPhim(id);
   const ds = S.phim || [];
-  app.innerHTML = biaMuc('phim', 'Lồng tiếng phim', '配音', 'Đóng vai nhân vật, nói thay lời') + `
+  app.innerHTML = biaMuc('phim', 'Lồng tiếng phim', '配音', 'Đóng vai nhân vật, nói thay lời') + theTH() + `
+    <h3 class="tieu-muc">▶️ Phim YouTube</h3>
     <div class="card">
       <h3>➕ Thêm phim từ YouTube</h3>
       <p class="muted" style="margin-top:0">Dán link một video YouTube <b>công khai</b> có lời thoại tiếng Trung (nên chọn đoạn 1–3 phút). 小林 sẽ xem phim và làm phụ đề có thời gian để anh lồng tiếng.</p>
